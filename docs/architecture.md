@@ -1,129 +1,63 @@
-> Developer notes. The full project report is at <https://nawfel-9.github.io/solar_forecasting_project/>.
+# Architecture
 
-**Navigation:** [README](../README.md) · [Data Pipeline](data_pipeline.md) · [Models](models.md) · [Inference Pipeline](inference_pipeline.md)
+> [← README](../README.md)
 
----
-
-# System Architecture
-
-## High-Level Overview
-
-The project is organized into four independent stages that form a one-way pipeline: raw data in, trained models out, then a Streamlit app that uses those models at runtime.
+Notes for someone who changes the code. The [report](https://nawfel-9.github.io/solar_forecasting_project/) explains the method and the results.
 
 ```mermaid
-graph TD
-    subgraph RAW ["Raw Data (not committed)"]
-        R1[generated_2009_2023.csv\nHourly irradiance & weather]
-        R2[Electric_Consumption_And_Cost…csv\nMonthly utility billing]
-    end
-
-    subgraph SCRIPTS ["scripts/ — Data Preparation"]
-        S1[build_generation_data.py\nPVLib physics model]
-        S2[build_consumption_data.py\nMonthly → weekly disaggregation]
-    end
-
-    subgraph PREPROCESSED ["data/preprocessed/ (committed)"]
-        P1[energy_generated.csv\nHourly power + time features]
-        P2[energy_consumed.csv\nWeekly kWh]
-        P3[energy_cost.csv\nWeekly $]
-    end
-
-    subgraph TRAIN ["train/ — Model Training"]
-        T1[train_lstm.py\nLSTM + Attention]
-        T2[train_sarima.py\nSARIMA × 2]
-    end
-
-    subgraph ARTIFACTS ["models/artifacts/ (LSTM and scaler committed)"]
-        A1[lstm_solar_generator.pth]
-        A2[lstm_scaler.pkl]
-        A3[sarima_cost_model.pkl]
-        A4[sarima_consumed_model.pkl]
-    end
-
-    subgraph APP ["app.py — Streamlit UI"]
-        APP1[Load models once per session]
-        APP2[Forecast on demand]
-        APP3[Financial simulation]
-        APP4[Interactive charts]
-    end
-
-    R1 --> S1 --> P1
-    R2 --> S2 --> P2
-    S2 --> P3
-    P1 --> T1 --> A1
-    T1 --> A2
-    P2 --> T2 --> A4
-    P3 --> T2 --> A3
-    A1 & A2 & A3 & A4 --> APP1
-    P1 & P2 & P3 --> APP2
-    APP1 --> APP2 --> APP3 --> APP4
+flowchart LR
+    weather["Weather file"] --> gen["build_generation_data.py"] --> power["energy_generated.csv<br/>hourly, W"]
+    bills["Monthly bills"] --> cons["build_consumption_data.py"] --> demand["energy_consumed.csv, energy_cost.csv<br/>weekly"]
+    power --> lstm["SolarModel<br/>LSTM with attention"]
+    demand --> sarima["SARIMA<br/>two models"]
+    lstm & sarima --> align["align_forecast_data<br/>one row per hour"]
+    align --> savings["calculate_financial_summary"] --> app["app.py"]
 ```
 
----
-
-## Module Map
-
-```mermaid
-graph LR
-    subgraph Entry ["Entry Points"]
-        app["app.py"]
-        tl["train/train_lstm.py"]
-        ts["train/train_sarima.py"]
-        bg["scripts/build_generation_data.py"]
-        bc["scripts/build_consumption_data.py"]
-    end
-
-    subgraph Utils ["utils/"]
-        cl["config_loader.py\n─ load_config()\n─ get_model_path()"]
-        pp["preprocessing.py\n─ load_energy_data_from_config()\n─ fit/load scaler\n─ create_lstm_sequences()\n─ add_cyclical_time_features()\n─ align_forecast_data()\n─ load_all_models_and_scaler()"]
-        ev["evaluation.py\n─ calculate_financial_summary()\n─ evaluate_forecast()"]
-        vi["visualisation.py\n─ create_plotly_forecast_chart()\n─ plot_forecasts_matplotlib()\n─ plot_lstm_training_history()\n─ plot_residuals_autocorrelation()"]
-    end
-
-    subgraph Models ["models/"]
-        lm["lstm_model.py\n─ Attention\n─ LSTMAttention"]
-        sm["sarima_model.py\n─ SARIMAModel"]
-    end
-
-    app --> cl & pp & ev & vi
-    tl  --> cl & pp & vi & lm
-    ts  --> cl & sm & vi
-    bg  --> cl & pp
-    bc  --> cl
-    pp  --> cl & lm
-```
-
----
-
-## Config-Driven Design
-
-Every behaviour is centralised in `config.yaml` — no constants are scattered in source files.
-
-```mermaid
-graph LR
-    CFG["config.yaml"]
-
-    CFG -->|"data_paths\nmodels_dir / figures_dir\nCSV filenames"| PP["utils/preprocessing.py\ntrain scripts\napp.py"]
-    CFG -->|"lstm_params\nhidden_size, layers\ndropout, output_chunk"| TL["train/train_lstm.py\nutils/preprocessing.py"]
-    CFG -->|"sarima_params\norder, seasonal_order"| TS["train/train_sarima.py"]
-    CFG -->|"training_params\nepochs, lr, patience\nrun_optuna_search"| TL
-    CFG -->|"generation_estimation\nlat, lon, tilt, pdc0…"| BG["scripts/build_generation_data.py"]
-    CFG -->|"raw_data\nCSV source paths"| BG & BC["scripts/build_consumption_data.py"]
-    CFG -->|"forecast_horizons\nsteps_map"| APP["app.py"]
-    CFG -->|"app_settings\ndefault panels, efficiency…"| APP
-    CFG -->|"plotting_config\nfigure sizes, date formats…"| VI["utils/visualisation.py"]
-    CFG -->|"lstm_reference_system\nnum_panels, capacity_w"| APP & EV["utils/evaluation.py"]
-```
-
----
-
-## Key Design Decisions
-
-| Decision | Rationale |
+| File | Role |
 |---|---|
-| `app.py` at repo root | Streamlit requires `streamlit run app.py` from the root; nesting it would break the command |
-| `@st.cache_resource` on model loader | Models are large — cache them in the Streamlit session instead of reloading on every interaction |
-| LSTM trained on a reference system; user systems scaled at runtime | Allows arbitrary system sizing without retraining — a simple linear scaling proportional to total kWp |
-| Preprocessed CSVs committed | Raw data (~14 MB) is private/external; preprocessed outputs are small enough to commit, enabling zero-setup app usage |
-| SARIMA not committed | Fitted statsmodels results are large and environment-specific; they must be re-trained locally in ~minutes |
-| Cyclical time features (sin/cos) | Avoids the discontinuity at hour 23 → 0 and day 365 → 1 that integer hour/day encodings introduce |
+| `app.py` | page of the application |
+| `config.yaml`, `utils/config_loader.py` | settings and folders |
+| `models/solar.py` | loads the solar model and makes forecasts of any length |
+| `models/lstm_model.py` | the network |
+| `models/sarima_model.py` | fits, loads and runs the demand models |
+| `utils/preprocessing.py` | reads the prepared data, calendar values, common time axis |
+| `utils/evaluation.py` | hourly balance and savings |
+| `utils/visualisation.py` | charts |
+| `train/`, `scripts/` | training, preparation of the data |
+
+## Data
+
+**Generation.** pvlib computes the light received by the panels, their temperature, then their power (PVWatts). The result has 131,472 hours and five columns: the power in watts, then the hour and the day of the year, each as a sine and a cosine. Two neighbouring hours, such as 23:00 and 00:00, then have close values.
+
+**Demand.** The bills are monthly. Each month is split into 4 or 5 weeks that add up to its total, with random differences of about 15%, always the same. The first week starts on January 1, 2010. This gives 702 weeks, up to June 2023.
+
+**Split of the generation.** In order of date: 68% for training, 12% for validation, 20% for the final test. The scaling is computed on the training part. The demand models are fitted on all the weeks for the application, and without the last 52 to measure them.
+
+## Solar model
+
+The network reads 168 hours and gives the next 12. For a longer forecast, `SolarModel.roll` puts these 12 hours at the end of the window, removes the 12 oldest, and starts again. The calendar values of the future are known, only the power is predicted.
+
+The power is scaled to a mean of 0, so 0 W at night is a negative number. The last layer must therefore be able to give negative values. Negative power is removed after the conversion to watts.
+
+About 97% of the attention goes to the first four hours of the window. The network reads the week in both directions, and this is where the backward reading ends. Attention does not pick out moments such as the same hour yesterday.
+
+## Demand models
+
+SARIMA (1,1,1)(1,1,0) with a season of 52 weeks, for the consumption and for the cost. The history of the demand ends in June 2023 and that of the plant in December 2023. `weekly_steps_to_cover` counts the weeks needed to cross this gap and reach the end of the solar forecast.
+
+## From forecasts to savings
+
+`align_forecast_data` gives one row per hour:
+
+| Column | From |
+|---|---|
+| `generation_kw` | solar model, reference plant |
+| `consumption_kwh` | weekly consumption divided by 168 |
+| `cost_per_kwh` | weekly cost divided by weekly consumption |
+
+It refuses a demand forecast that does not cover all the hours, instead of repeating the last week.
+
+`calculate_financial_summary` scales the generation to the user's plant, applies the losses, then compares it with the consumption **for each hour**. What is not used at that moment is sold, and what is missing is bought. The savings are the cost without solar minus the cost with solar.
+
+The two parts of `config.yaml` that describe the reference plant, `generation_estimation.system_pdc0_watts` and `lstm_reference_system`, must agree.

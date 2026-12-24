@@ -49,7 +49,7 @@ For a graphics card, choose the matching version with the [PyTorch selector](htt
 ## Documentation
 
 - **[Project report](https://nawfel-9.github.io/solar_forecasting_project/)**, in English and [French](https://nawfel-9.github.io/solar_forecasting_project/fr/): method, figures, measured results and limits.
-- Developer notes: [architecture](docs/architecture.md), [data](docs/data_pipeline.md), [models](docs/models.md), [inference](docs/inference_pipeline.md).
+- Developer notes: [architecture and code](docs/architecture.md).
 
 ## Authors
 

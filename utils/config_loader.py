@@ -1,19 +1,11 @@
-# utils/config_loader.py
-import yaml
+"""Settings of config.yaml, and the folders of the project."""
 from pathlib import Path
 
-CONFIG_PATH = Path(__file__).parent.parent / "config.yaml" # Assumes config.yaml is in root
+import yaml
 
-def load_config():
-    with open(CONFIG_PATH, "r") as f:
-        config = yaml.safe_load(f)
-    return config
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
 
-# You can also add functions to resolve paths directly if you like
-def get_model_path(model_name_key: str):
-    config = load_config()
-    return Path(config['data_paths']['models_dir']) / config['data_paths'][model_name_key]
-
-def get_preprocessed_data_path(data_file_key: str):
-    config = load_config()
-    return Path(config['data_paths']['preprocessed_dir']) / config['data_paths'][data_file_key]
+PREPARED = ROOT / "data" / "preprocessed"  # energy_generated.csv, energy_consumed.csv, energy_cost.csv
+ARTIFACTS = ROOT / "models" / "artifacts"
+FIGURES = ROOT / "reports" / "figures"

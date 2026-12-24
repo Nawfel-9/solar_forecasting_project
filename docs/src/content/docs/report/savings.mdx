@@ -6,7 +6,7 @@ import Alignment from '../../../components/figures/Alignment.astro';
 import Balance from '../../../components/figures/Balance.astro';
 import Eq from '../../../components/Eq.astro';
 
-This chapter follows what happens after a click on **Generate Forecast & Estimate Savings**.
+This chapter follows what the app does with the two forecasts.
 
 ## One time axis
 
@@ -42,7 +42,5 @@ The savings are the difference between two bills, added over all hours:
 Here <Eq inline tex="p" /> is the grid price of the hour and <Eq inline tex={String.raw`p_{\text{export}}`} /> the export tariff, $0.05 per kWh by default.
 
 ## What the app shows
-
-The app also reports a **gross value of solar**: all energy produced multiplied by the average price. It ignores the lower value of exports, so for large plants it is higher than the net savings. Use the net savings to judge a project.
 
 The estimate covers energy only. The purchase, installation and maintenance of the panels are not included.

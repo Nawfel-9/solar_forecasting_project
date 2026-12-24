@@ -21,68 +21,30 @@ import torch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-import joblib
-
-from models.lstm_model import LSTMAttention
-from models.sarima_model import SARIMAModel
-from utils.config_loader import load_config
+from models import sarima_model
+from models.solar import CHUNK, INPUT, SolarModel
+from utils.config_loader import CONFIG
 from utils.evaluation import calculate_financial_summary
-from utils.preprocessing import add_cyclical_time_features, align_forecast_data, weekly_steps_to_cover
+from utils.preprocessing import align_forecast_data, load_generation, load_weekly, weekly_steps_to_cover
 
-CONFIG = load_config()
-DATA = ROOT / CONFIG["data_paths"]["preprocessed_dir"]
-ARTIFACTS = ROOT / CONFIG["data_paths"]["models_dir"]
-INPUT = CONFIG["preprocessing"]["lstm_time_steps"]
-CHUNK = CONFIG["lstm_params"]["output_chunk_size"]
 HELD_OUT = 52
 YEAR = 8760
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-# --------------------------------------------------------------------------- solar
-
-
-class Solar:
-    """The committed solar model with its data and scaler."""
+class Solar(SolarModel):
+    """The committed solar model with its data."""
 
     def __init__(self):
-        p = CONFIG["lstm_params"]
-        self.frame = pd.read_csv(DATA / "energy_generated.csv", index_col=0, parse_dates=True)
+        super().__init__()
+        self.frame = load_generation()
         self.watts = self.frame.iloc[:, 0].to_numpy()
-        scaler = joblib.load(ARTIFACTS / CONFIG["data_paths"]["lstm_scaler_name"])
-        self.mean, self.std = scaler.mean_[0], scaler.scale_[0]
-        self.model = LSTMAttention(
-            p["input_size"], p["hidden_size"], p["num_layers"], p["dropout"], p["bidirectional"], CHUNK
-        )
-        checkpoint = torch.load(
-            ARTIFACTS / CONFIG["data_paths"]["lstm_model_name"], map_location=DEVICE, weights_only=False
-        )
-        self.model.load_state_dict(checkpoint["model_state_dict"])
-        self.model.to(DEVICE).eval()
-        scaled = self.frame.to_numpy(dtype="float32").copy()
-        scaled[:, 0] = (self.watts - self.mean) / self.std
-        self.inputs = torch.tensor(scaled, device=DEVICE)
-
-    @torch.no_grad()
-    def predict(self, windows):
-        """Predicted watts, never negative, for a batch of input windows."""
-        return torch.clamp(self.model(windows) * self.std + self.mean, min=0)
+        self.scaled = self.inputs(self.frame)
 
     def from_history(self, starts):
         """The next 12 hours after each start, using true history."""
         batches = np.array_split(starts, max(1, len(starts) // 64))
-        out = [self.predict(torch.stack([self.inputs[i - INPUT : i] for i in b])).cpu().numpy() for b in batches]
+        out = [self.predict(torch.stack([self.scaled[i - INPUT : i] for i in b])).cpu().numpy() for b in batches]
         return np.concatenate(out)
-
-    def roll(self, windows, calendar, hours):
-        """Forecast many hours by feeding predictions back. calendar: batch x hours x 4."""
-        chunks = []
-        for k in range(0, hours, CHUNK):
-            watts = self.predict(windows)
-            chunks.append(watts.cpu().numpy())
-            new = torch.cat([((watts - self.mean) / self.std)[:, :, None], calendar[:, k : k + CHUNK]], dim=2)
-            windows = torch.cat([windows[:, CHUNK:], new], dim=1)
-        return np.concatenate(chunks, axis=1)[:, :hours]
 
 
 def scores(true, predicted):
@@ -126,8 +88,8 @@ def evaluate_solar(solar):
 
     print("\nSolar, running on its own output from 48 dates")
     starts = np.linspace(test, n - YEAR - 1, 48).astype(int)
-    windows = torch.stack([solar.inputs[i - INPUT : i] for i in starts])
-    calendar = torch.stack([solar.inputs[i : i + YEAR, 1:] for i in starts])
+    windows = torch.stack([solar.scaled[i - INPUT : i] for i in starts])
+    calendar = torch.stack([solar.scaled[i : i + YEAR, 1:] for i in starts])
     truth, predicted = blocks(watts, starts, YEAR), solar.roll(windows, calendar, YEAR)
     typical = blocks(average, starts, YEAR)
     rows = {}
@@ -153,8 +115,8 @@ def evaluate_solar(solar):
 
     sample = np.linspace(test, n - CHUNK - 1, 1000).astype(int)
     with torch.no_grad():
-        described, _ = solar.model.lstm(torch.stack([solar.inputs[i - INPUT : i] for i in sample]))
-        weights = solar.model.attention(described).cpu().numpy()
+        described, _ = solar.network.lstm(torch.stack([solar.scaled[i - INPUT : i] for i in sample]))
+        weights = solar.network.attention(described).cpu().numpy()
     print(f"\nAttention on the first four hours: {weights[:, :4].sum(axis=1).mean():.1%}")
 
     june = frame.index.searchsorted(pd.Timestamp("2022-06-21"))
@@ -171,18 +133,11 @@ def evaluate_solar(solar):
 # --------------------------------------------------------------------------- demand
 
 
-def load_weekly(name):
-    return pd.read_csv(DATA / f"energy_{name}.csv", index_col=0, parse_dates=True).iloc[:, 0].asfreq("7D")
-
-
 def fit_demand(job):
     """Fit one SARIMA model in its own process. job: (series name, weeks held out, weeks to forecast)."""
     name, held_out, steps = job
     series = load_weekly(name)
-    params = CONFIG["sarima_params"][name]
-    model = SARIMAModel(tuple(params["order"]), tuple(params["seasonal_order"]))
-    model.train(series[:-held_out] if held_out else series)
-    return model.forecast(steps)
+    return sarima_model.forecast(sarima_model.fit(name, series[:-held_out] if held_out else series), steps)
 
 
 def evaluate_demand(forecasts):
@@ -190,12 +145,11 @@ def evaluate_demand(forecasts):
     table, figures = {}, {}
     for name in ("consumed", "cost"):
         series = load_weekly(name)
-        mean, interval = forecasts[name]
+        mean, low, high = (forecasts[name][column].to_numpy() for column in ("mean", "low", "high"))
         truth = series[-HELD_OUT:].to_numpy()
         error = lambda p: (np.abs(truth - p) / truth).mean() * 100
-        low, high = interval.iloc[:, 0].to_numpy(), interval.iloc[:, 1].to_numpy()
         table[name] = {
-            "SARIMA": error(mean.to_numpy()),
+            "SARIMA": error(mean),
             "Repeat last year": error(series[-2 * HELD_OUT : -HELD_OUT].to_numpy()),
             "Average of last year": error(series[-2 * HELD_OUT : -HELD_OUT].mean()),
             "Weeks inside 95% interval": ((truth >= low) & (truth <= high)).mean() * 100,
@@ -210,34 +164,24 @@ def evaluate_demand(forecasts):
 
 
 def evaluate_savings(solar, cost, consumed):
-    last = solar.frame.index[-1]
-    index = pd.date_range(last + pd.Timedelta(hours=1), periods=YEAR, freq="h")
-    calendar = add_cyclical_time_features(pd.DataFrame(index=index)).to_numpy(dtype="float32")
-    power_kw = solar.roll(solar.inputs[-INPUT:][None], torch.tensor(calendar, device=DEVICE)[None], YEAR)[0] / 1e3
+    power_kw = solar.forecast(solar.frame, YEAR) / 1e3
     last_week = load_weekly("cost").index[-1]
-    app, reference = CONFIG["app_settings"], CONFIG["lstm_reference_system"]
+    app = CONFIG["app_settings"]
 
     def simulate(hours, panels):
-        weeks = weekly_steps_to_cover(last_week, last + pd.Timedelta(hours=hours))
-        weekly = lambda s: {"values": s.to_numpy()[:weeks], "dates": s.index[:weeks]}
-        generated = {"values": power_kw[:hours], "dates": index[:hours]}
-        rows = align_forecast_data(
-            {"generated": generated, "cost": weekly(cost), "consumed": weekly(consumed)}, index[:hours]
-        )
-        if rows.isna().any().any():
-            raise ValueError("The demand forecast does not cover the solar forecast.")
+        power = power_kw[:hours]
+        weeks = weekly_steps_to_cover(last_week, power.index[-1])
+        rows = align_forecast_data(power, consumed[:weeks], cost[:weeks])
         return rows, calculate_financial_summary(
-            rows.copy(), panels, app["default_panel_capacity_kw"],
-            reference["num_panels"], reference["panel_capacity_w"],
-            app["default_panel_efficiency"], app["default_export_tariff"],
+            rows, panels * app["default_panel_capacity_kw"], app["default_panel_efficiency"], app["default_export_tariff"]
         )
 
     print("\nSavings with the default plant")
     for label, hours in (("1 month", 720), ("1 year", YEAR)):
         s = simulate(hours, app["default_num_panels"])[1]
         print(
-            f"{label:8} {s['total_energy_generated_kwh_user_system'] / 1e6:6.2f} GWh   "
-            f"saves ${s['net_savings_usd_comprehensive'] / 1e6:.2f}M of ${s['cost_without_solar_usd'] / 1e6:.1f}M"
+            f"{label:8} {s['generated_kwh'] / 1e6:6.2f} GWh   "
+            f"saves ${s['savings'] / 1e6:.2f}M of ${s['cost_without_solar'] / 1e6:.1f}M"
         )
 
     sweep = []
@@ -245,10 +189,10 @@ def evaluate_savings(solar, cost, consumed):
         s = simulate(YEAR, panels)[1]
         values = {
             "panels": panels,
-            "mwp": s["total_solar_capacity_kwp_user_system"] / 1e3,
-            "self": s["energy_self_consumed_kwh"] / 1e6,
-            "exp": s["energy_exported_kwh"] / 1e6,
-            "save": s["net_savings_usd_comprehensive"] / 1e6,
+            "mwp": panels * app["default_panel_capacity_kw"] / 1e3,
+            "self": s["self_consumed_kwh"] / 1e6,
+            "exp": s["exported_kwh"] / 1e6,
+            "save": s["savings"] / 1e6,
         }
         sweep.append({k: round(float(v), 2) for k, v in values.items()})
     print("\nSavings by plant size (GWh and million $ per year)")
@@ -256,7 +200,7 @@ def evaluate_savings(solar, cost, consumed):
 
     rows = simulate(YEAR, app["default_num_panels"])[0]
     listed = lambda column, scale, digits: (column.astype(float) / scale).round(digits).tolist()
-    first = lambda date: int(rows.timestamp.searchsorted(pd.Timestamp(date)))
+    first = lambda date: int(rows.index.searchsorted(pd.Timestamp(date)))
     day = rows.iloc[first("2024-06-20 04:00") :][:24]  # midnight in New York
     weeks = rows.iloc[first("2024-06-07") :][: 21 * 24]
     return {
@@ -277,7 +221,7 @@ def main():
     with ProcessPoolExecutor(max_workers=4) as pool:
         held_cost, held_consumed, full_cost, full_consumed = pool.map(fit_demand, jobs)
     results["sarima"] = evaluate_demand({"cost": held_cost, "consumed": held_consumed})
-    results.update(evaluate_savings(solar, full_cost[0], full_consumed[0]))
+    results.update(evaluate_savings(solar, full_cost["mean"], full_consumed["mean"]))
     target = ROOT / "docs" / "src" / "data" / "results.json"
     target.write_text(json.dumps(results, separators=(",", ":")), encoding="utf-8")
     print(f"\nWrote {target.relative_to(ROOT)}")

@@ -6,7 +6,7 @@ import Alignment from '../../../../components/figures/Alignment.astro';
 import Balance from '../../../../components/figures/Balance.astro';
 import Eq from '../../../../components/Eq.astro';
 
-Ce chapitre suit ce qui se passe après un clic sur **Generate Forecast & Estimate Savings**.
+Ce chapitre suit ce que l’application fait des deux prévisions.
 
 ## Un seul axe du temps
 
@@ -42,7 +42,5 @@ Les économies sont la différence entre deux factures, additionnée sur toutes 
 Ici, <Eq inline tex="p" /> est le prix du réseau à cette heure et <Eq inline tex={String.raw`p_{\text{export}}`} /> le tarif d’export, 0,05 $ par kWh par défaut.
 
 ## Ce que montre l’application
-
-L’application affiche aussi une **valeur brute du solaire** (*Gross Value of Solar*) : toute l’énergie produite multipliée par le prix moyen. Elle ignore que l’énergie exportée vaut moins, et dépasse donc les économies nettes pour les grandes centrales. Pour juger un projet, utilisez les économies nettes.
 
 L’estimation ne couvre que l’énergie. L’achat, l’installation et l’entretien des panneaux ne sont pas inclus.

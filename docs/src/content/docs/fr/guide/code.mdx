@@ -7,7 +7,7 @@ import { FileTree } from '@astrojs/starlight/components';
 <FileTree>
 
 - app.py l’application web, lance toute la prévision
-- config.yaml chemins, réglages des modèles et valeurs par défaut
+- config.yaml réglages des modèles et valeurs par défaut
 - scripts/
   - build_generation_data.py de la météo à la puissance solaire
   - build_consumption_data.py des factures mensuelles aux semaines
@@ -15,11 +15,12 @@ import { FileTree } from '@astrojs/starlight/components';
   - train_lstm.py
   - train_sarima.py
 - models/
-  - lstm_model.py
-  - sarima_model.py
+  - solar.py prévisions de toute durée avec le modèle solaire
+  - lstm_model.py le réseau
+  - sarima_model.py les modèles de la demande
   - artifacts/ modèles entraînés
 - utils/
-  - preprocessing.py chargement, échelle, calendrier, alignement
+  - preprocessing.py chargement, calendrier, alignement
   - evaluation.py bilan horaire et économies
   - visualisation.py graphiques
   - config_loader.py
@@ -35,13 +36,12 @@ import { FileTree } from '@astrojs/starlight/components';
 | De la lumière à la puissance | `estimate_hourly_dc_power` | `scripts/build_generation_data.py` |
 | Valeurs de calendrier | `add_cyclical_time_features` | `utils/preprocessing.py` |
 | Des mois aux semaines | `create_weekly_series` | `scripts/build_consumption_data.py` |
-| Fenêtres d’entraînement | `create_lstm_sequences` | `utils/preprocessing.py` |
+| Fenêtres d’entraînement | `Windows` | `train/train_lstm.py` |
 | Réseau | `LSTMAttention` | `models/lstm_model.py` |
+| Prévision répétée de 12 heures | `SolarModel.roll` | `models/solar.py` |
 | Écart avant la prévision | `weekly_steps_to_cover` | `utils/preprocessing.py` |
 | Axe du temps commun | `align_forecast_data` | `utils/preprocessing.py` |
 | Bilan horaire | `calculate_financial_summary` | `utils/evaluation.py` |
-
-La prévision répétée de 12 heures est écrite directement dans `app.py`.
 
 ## Configuration
 
@@ -49,16 +49,16 @@ Tous les réglages sont dans `config.yaml`, groupés ainsi :
 
 | Section | Contrôle |
 |---|---|
-| `data_paths`, `raw_data` | noms des fichiers et dossiers |
+| `raw_data` | noms des fichiers bruts |
 | `preprocessing` | longueur d’entrée et division entraînement, validation, test |
 | `lstm_params`, `training_params` | taille du réseau et entraînement |
 | `sarima_params` | ordres des deux modèles de la demande |
 | `generation_estimation` | lieu, angle et centrale utilisés pour créer l’historique solaire |
 | `lstm_reference_system` | centrale utilisée pour mettre la prévision à l’échelle |
-| `forecast_horizons` | heures de chaque horizon proposé |
+| `forecast_horizons` | jours de chaque horizon proposé |
 | `app_settings` | valeurs par défaut de l’application |
 
-Deux réglages n’ont actuellement aucun effet : `noct_module_temp`, que le modèle de température n’utilise pas, et `dropout`, qui ne s’applique qu’aux réseaux d’au moins deux couches.
+Avec le réseau actuel, `dropout` n’a aucun effet : il ne s’applique qu’aux réseaux d’au moins deux couches.
 
 ## Travailler sur ce site
 
