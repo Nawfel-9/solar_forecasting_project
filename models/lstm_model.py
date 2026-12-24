@@ -105,5 +105,6 @@ class LSTMAttention(nn.Module):
         # Pass the rich context vector to the final layer to make a prediction
         out = self.fc(context_vector)
         
-        # Apply ReLU to ensure non-negative output
-        return torch.relu(out)
+        # Targets are standardised, so night-time (0 W) is a negative number here.
+        # Negative power is removed after converting back to watts, not in the model.
+        return out

@@ -17,7 +17,7 @@ flowchart TD
 
     CLICK --> LOAD_DATA["1 · Load historical data\nload_energy_data_from_config()\n\n→ hist_cost (weekly Series)\n→ hist_consumed (weekly Series)\n→ hist_gen_df (hourly DataFrame, 5 cols)"]
 
-    LOAD_DATA --> RESOLVE_STEPS["2 · Resolve forecast horizon\nget_steps_from_config(selected_horizon_key)\n\nExample — '1 Month':\n  hourly_steps = 720\n  weekly_steps_sarima = 4"]
+    LOAD_DATA --> RESOLVE_STEPS["2 · Resolve forecast horizon\nget_steps_from_config(selected_horizon_key)\n\nExample — '1 Month':\n  hourly_steps = 720\n\nWeekly demand steps are derived from the dates:\nend of demand history → end of solar horizon"]
 
     RESOLVE_STEPS --> LSTM_LOOP["3 · LSTM iterative forecast\nSee detail below"]
 
@@ -51,7 +51,7 @@ flowchart TD
     SCALE_WIN --> LOOP_START{"Remaining hours\n> 0?"}
     LOOP_START -->|Yes| TENSOR["Build input tensor\ntorch.tensor(window.values)\nshape: 1 × 168 × 5 → to device"]
     TENSOR --> FORWARD["lstm_model(tensor)\nForward pass\noutput: 1 × 12 (scaled predictions)"]
-    FORWARD --> UNSCALE["inverse_scale(output, lstm_scaler)\n→ 12 hours of predicted watts"]
+    FORWARD --> UNSCALE["inverse_scale(output, lstm_scaler)\n→ 12 hours of predicted watts, clipped at 0"]
     UNSCALE --> APPEND["Append to all_predictions list"]
     APPEND --> BUILD_FUTURE["Build next 12 rows:\n1. Create DatetimeIndex (last_ts + 1h … + 12h)\n2. add_cyclical_time_features() → time encodings\n3. Scale the 12 predicted watts\n4. Assemble DataFrame with same 5 columns as window"]
     BUILD_FUTURE --> SLIDE["Slide window:\nnew_window = concat(window[12:], future_12_rows)"]
@@ -71,7 +71,7 @@ SARIMA forecasts are weekly; LSTM forecasts are hourly. The app needs a single h
 
 ```mermaid
 flowchart TD
-    GEN_HOURLY["LSTM output\nhourly dates + watt values"]
+    GEN_HOURLY["LSTM output converted to kW\nhourly dates + kW values"]
     COST_WEEKLY["SARIMA cost output\nweekly dates + weekly $ totals"]
     CONS_WEEKLY["SARIMA consumption output\nweekly dates + weekly kWh totals"]
 

@@ -236,16 +236,33 @@ def inverse_scale(scaled_data: np.ndarray, scaler: Optional[StandardScaler]) -> 
 # Forecast alignment
 # ---------------------------------------------------------------------------
 
+def watts_to_kw(values):
+    """Convert power from watts (as stored and predicted by the LSTM) to kilowatts."""
+    return values / 1000.0
+
+
+def weekly_steps_to_cover(last_weekly_date: pd.Timestamp, horizon_end: pd.Timestamp) -> int:
+    """Number of weekly steps needed after ``last_weekly_date`` to reach ``horizon_end``.
+
+    The weekly demand history can end months before the hourly generation history.
+    SARIMA always forecasts from the end of its own history, so it has to run
+    through that gap before it covers the dates of the solar forecast.
+    Each weekly value covers the seven days starting at its own date.
+    """
+    weeks = int((horizon_end - last_weekly_date) // pd.Timedelta(days=7))
+    return max(weeks, 1)
+
+
 def align_forecast_data(
     forecasts_dict: Dict[str, Dict[str, Any]],
     master_hourly_index: pd.DatetimeIndex,
 ) -> pd.DataFrame:
     """Align forecasts of different granularities to a common hourly DatetimeIndex.
 
-    - ``'generated'`` forecast is assumed to be hourly and is reindexed directly.
+    - ``'generated'`` forecast is assumed to be hourly, in kW, and is reindexed directly.
     - ``'cost'`` (weekly total $) and ``'consumed'`` (weekly total kWh) are used
       to derive a $/kWh rate and an average hourly consumption, both forward-filled
-      to the hourly index.
+      to the hourly index. Hours outside the forecast weeks are left as NaN.
 
     Args:
         forecasts_dict: Keys ``'generated'``, ``'cost'``, ``'consumed'``.
@@ -318,6 +335,10 @@ def align_forecast_data(
                 # Average hourly consumption from weekly totals
                 avg_hourly_cons = cons_s.resample("h").ffill() / (7.0 * 24.0)
                 aligned_df["consumption_kwh"] = avg_hourly_cons.reindex(master_hourly_index, method="ffill")
+
+                # Do not carry the last week's values past the end of that week.
+                expired = master_hourly_index >= cost_idx[-1] + pd.Timedelta(days=7)
+                aligned_df.loc[expired, ["cost_per_kwh", "consumption_kwh"]] = np.nan
             else:
                 print("Warning (align_forecast_data): Date mismatch between weekly cost and consumption forecasts.")
         except Exception as e:

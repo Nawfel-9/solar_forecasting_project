@@ -116,8 +116,8 @@ def plot_forecasts_matplotlib(
             ax_cost.fill_between(fc_dates_cost, ci.iloc[:, 0], ci.iloc[:, 1],
                                  color=_get_color("conf_int_cost", "pink"), alpha=0.4, label="95% CI")
 
-    ax_cost.set_title(_get_plotting_config("title_cost_mpl", "Electricity Cost Forecast ($/kWh)"), fontsize=14)
-    ax_cost.set_ylabel(_get_plotting_config("ylabel_cost_mpl", "Cost ($/kWh)"), fontsize=12)
+    ax_cost.set_title(_get_plotting_config("title_cost_mpl", "Weekly Electricity Cost Forecast ($)"), fontsize=14)
+    ax_cost.set_ylabel(_get_plotting_config("ylabel_cost_mpl", "Cost ($/week)"), fontsize=12)
     ax_cost.grid(_get_plotting_config("grid_visible_mpl", True), linestyle=":", alpha=0.7)
     ax_cost.legend(fontsize=10)
     ax_cost.xaxis.set_major_formatter(date_fmt_weekly)
@@ -139,8 +139,8 @@ def plot_forecasts_matplotlib(
             ax_cons.fill_between(fc_dates_cons, ci.iloc[:, 0], ci.iloc[:, 1],
                                  color=_get_color("conf_int_consumed", "tan"), alpha=0.4, label="95% CI")
 
-    ax_cons.set_title(_get_plotting_config("title_cons_mpl", "Electricity Consumption Forecast (kWh)"), fontsize=14)
-    ax_cons.set_ylabel(_get_plotting_config("ylabel_cons_mpl", "Energy (kWh)"), fontsize=12)
+    ax_cons.set_title(_get_plotting_config("title_cons_mpl", "Weekly Electricity Consumption Forecast (kWh)"), fontsize=14)
+    ax_cons.set_ylabel(_get_plotting_config("ylabel_cons_mpl", "Energy (kWh/week)"), fontsize=12)
     ax_cons.set_xlabel(_get_plotting_config("xlabel_mpl", "Date"), fontsize=12)
     ax_cons.grid(_get_plotting_config("grid_visible_mpl", True), linestyle=":", alpha=0.7)
     ax_cons.legend(fontsize=10)
@@ -256,8 +256,8 @@ def create_plotly_forecast_chart(
         rows=3, cols=1,
         subplot_titles=(
             "Solar Energy Generation (kW) — User's System",
-            "Electricity Cost ($/kWh) — Forecasted",
-            "Energy Consumption (kWh) — Forecasted",
+            "Weekly Electricity Cost ($) — Forecasted",
+            "Weekly Energy Consumption (kWh) — Forecasted",
         ),
         vertical_spacing=0.12,
         shared_xaxes=True,
@@ -360,7 +360,7 @@ def create_plotly_forecast_chart(
     )
     fig.update_xaxes(tickformat="%Y-%m-%d %Hh")
     fig.update_yaxes(title_text="Power (kW)", row=1, col=1)
-    fig.update_yaxes(title_text="Price ($/kWh)", row=2, col=1)
-    fig.update_yaxes(title_text="Energy (kWh)", row=3, col=1)
+    fig.update_yaxes(title_text="Cost ($/week)", row=2, col=1)
+    fig.update_yaxes(title_text="Energy (kWh/week)", row=3, col=1)
 
     return fig

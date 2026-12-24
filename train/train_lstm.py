@@ -289,6 +289,7 @@ def train_lstm_with_config_params():
 
 if __name__ == "__main__":
     # Main execution block: checks the config to decide which mode to run
+    torch.manual_seed(42)  # reproducible weights and batch order
     should_run_optuna = CONFIG.get('training_params', {}).get('run_optuna_search', False)
 
     if should_run_optuna:

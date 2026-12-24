@@ -33,7 +33,7 @@ a virtual solar system interactively.
 
 ### Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - A working [Conda](https://docs.conda.io/en/latest/miniconda.html) or virtualenv setup
 - PyTorch installed separately (see below)
 

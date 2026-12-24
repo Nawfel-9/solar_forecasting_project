@@ -16,6 +16,8 @@ from utils.preprocessing import (
     scale_data,
     inverse_scale,
     add_cyclical_time_features,
+    watts_to_kw,
+    weekly_steps_to_cover,
 )
 from utils.evaluation import calculate_financial_summary
 from utils.visualisation import plot_forecasts_matplotlib, create_plotly_forecast_chart
@@ -130,7 +132,6 @@ def run_app():
                     # 2. Resolve forecast step counts
                     forecast_steps = get_steps_from_config(selected_horizon_key, CONFIG)
                     hourly_steps = forecast_steps.get("hourly", 720)
-                    weekly_steps_sarima = forecast_steps.get("weekly", 4)
 
                     # 3. LSTM solar generation forecast (iterative direct multi-step)
                     pipeline_status.update(label="Forecasting solar generation (LSTM)...")
@@ -153,7 +154,7 @@ def run_app():
                                     .to(device)
                                 )
                                 chunk_scaled = lstm_model(input_tensor).squeeze(0).cpu().numpy()
-                                chunk_unscaled = inverse_scale(chunk_scaled, lstm_scaler)
+                                chunk_unscaled = np.maximum(inverse_scale(chunk_scaled, lstm_scaler), 0.0)
                                 all_predictions_unscaled.append(chunk_unscaled)
 
                                 last_ts = current_sequence_scaled_df.index[-1]
@@ -171,7 +172,8 @@ def run_app():
                                     [current_sequence_scaled_df.iloc[output_chunk_size:], future_chunk_df]
                                 )
 
-                        final_predictions = np.concatenate(all_predictions_unscaled)[:hourly_steps]
+                        # The LSTM predicts watts; everything downstream works in kW.
+                        final_predictions = watts_to_kw(np.concatenate(all_predictions_unscaled)[:hourly_steps])
                         forecast_start = hist_gen_actual_reference.index[-1] + pd.Timedelta(hours=1)
                         forecast_dates = pd.date_range(start=forecast_start, periods=len(final_predictions), freq="h")
                         forecasts_raw_model_output = {
@@ -183,6 +185,11 @@ def run_app():
 
                     # 4. SARIMA cost & consumption forecasts
                     pipeline_status.update(label="Forecasting cost & consumption (SARIMA)...")
+                    # Demand history may end before generation history, so forecast far
+                    # enough for both forecasts to cover the same dates.
+                    horizon_end = hist_gen_actual_reference.index[-1] + pd.Timedelta(hours=hourly_steps)
+                    last_demand_date = min(hist_cost.index[-1], hist_consumed.index[-1])
+                    weekly_steps_sarima = weekly_steps_to_cover(last_demand_date, horizon_end)
                     fc_cost_mean, fc_cost_ci = sarima_cost_model.forecast(steps=weekly_steps_sarima)
                     forecasts_raw_model_output["cost"] = {
                         "values": fc_cost_mean.values,
@@ -205,6 +212,8 @@ def run_app():
                             periods=hourly_steps, freq="h",
                         )
                     aligned_forecast_df = align_forecast_data(forecasts_raw_model_output, master_hourly_idx)
+                    if aligned_forecast_df[["cost_per_kwh", "consumption_kwh"]].isna().any().any():
+                        raise ValueError("The demand forecast does not cover the whole solar forecast period.")
 
                     # 6. Financial evaluation
                     pipeline_status.update(label="Calculating financial impact...")
@@ -228,7 +237,7 @@ def run_app():
                         )
 
                     # 7. Scale historical and forecast generation to user system size
-                    scaled_hist_gen = hist_gen_actual_reference.copy()
+                    scaled_hist_gen = watts_to_kw(hist_gen_actual_reference)
                     user_system_actual_power_kw_series_for_plot = pd.Series(dtype=float)
 
                     if ref_num_panels > 0 and ref_panel_capacity_w > 0:
@@ -237,7 +246,7 @@ def run_app():
                         scaling_factor = user_total_kwp / ref_total_kwp if ref_total_kwp > 0 else 0
 
                         if not hist_gen_actual_reference.empty:
-                            scaled_hist_gen = hist_gen_actual_reference * scaling_factor
+                            scaled_hist_gen = watts_to_kw(hist_gen_actual_reference) * scaling_factor
                         if "generation_kw" in aligned_forecast_df.columns:
                             user_gen_potential = aligned_forecast_df["generation_kw"] * scaling_factor
                             user_gen_actual_kw = user_gen_potential * panel_efficiency

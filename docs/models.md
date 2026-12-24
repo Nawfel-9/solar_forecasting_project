@@ -29,15 +29,17 @@ graph TD
 
     WEIGHTED_SUM --> FC["Linear(64 → 12)\nOutput: 12 future hour predictions (scaled)"]
 
-    FC --> RELU["ReLU\nClamps predictions to ≥ 0\nEnforces physical constraint: no negative power"]
-
-    RELU --> OUTPUT["Output: batch × 12\n12 predicted future hours (scaled)"]
+    FC --> OUTPUT["Output: batch × 12\n12 predicted future hours (scaled)"]
 
     style INPUT fill:#e8f4fd,stroke:#2b6cb0
     style OUTPUT fill:#f0fff4,stroke:#38a169
     style ATTN_SCORE fill:#fffde7,stroke:#d69e2e
     style WEIGHTED_SUM fill:#fffde7,stroke:#d69e2e
 ```
+
+The targets are standardised, so 0 W at night is a negative scaled value. The output layer is
+therefore linear, and negative power is removed after converting back to watts. (An earlier version
+ended in a ReLU, which made the average power, about 1.3 MW, the lowest possible prediction.)
 
 ### Why Attention?
 
@@ -74,7 +76,7 @@ sequenceDiagram
 ```
 
 **At each step:**
-1. Inverse-scale the 12 predicted values (watts) for downstream use
+1. Inverse-scale the 12 predicted values (watts), clip them at 0, and convert to kW for downstream use
 2. Re-scale them back to feed as the target column of the next context window
 3. Generate new `hour_sin/cos`, `day_of_year_sin/cos` for the future timestamps via
    `add_cyclical_time_features()` — these are computed from timestamps, not predicted

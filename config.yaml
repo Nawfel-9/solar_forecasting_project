@@ -154,8 +154,8 @@ plotting_config:
   # Plot titles and axis labels (overridable without touching code)
   title_gen_mpl: "Solar Energy Generation Forecast (kW)"
   ylabel_gen_mpl: "Power (kW)"
-  title_cost_mpl: "Electricity Cost Forecast ($/kWh)"
-  ylabel_cost_mpl: "Cost ($/kWh)"
-  title_cons_mpl: "Electricity Consumption Forecast (kWh)"
-  ylabel_cons_mpl: "Energy (kWh)"
+  title_cost_mpl: "Weekly Electricity Cost Forecast ($)"
+  ylabel_cost_mpl: "Cost ($/week)"
+  title_cons_mpl: "Weekly Electricity Consumption Forecast (kWh)"
+  ylabel_cons_mpl: "Energy (kWh/week)"
   xlabel_mpl: "Date"
