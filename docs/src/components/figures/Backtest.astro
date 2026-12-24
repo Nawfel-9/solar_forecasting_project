@@ -1,0 +1,18 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, band, py } from '../plot';
+const P = [['a', 'Consumption, million kWh per week', data.sarima.consumed, 0, 45, [0, 20, 40]], ['b', 'Cost, million $ per week', data.sarima.cost, 395, 10, [0, 5, 10]]] as const;
+---
+<Fig n={12} h={270} alt="SARIMA forecasts for 52 held-out weeks follow the summer peak in consumption and cost, with a wide 95% interval.">
+  <Fragment slot="art">
+    {P.map(([k, t, d, x, hi, tk]) => { const N = 104, s = d.series.slice(-N), b = { x: x + 30, y: 40, w: 330, h: 170, hi }; const h = { ...b, x: b.x + (b.w * 52) / 103, w: (b.w * 51) / 103 }; const cl = (a: number[]) => a.map((v) => Math.min(hi, Math.max(0, v))); return <g>
+      <text x={x} y="18" class="p">{k}</text><text x={x + 16} y="18" class="h">{t}</text>
+      {tk.map((v) => <g><path d={`M${b.x} ${py(b, v)}h${b.w}`} class="l thin" /><text x={b.x - 8} y={py(b, v) + 4} class="s e">{v}</text></g>)}
+      <path d={band(cl(d.lo), cl(d.hi), h)} class="tgrid" /><path d={line(s, b)} class="l" /><path d={line(d.pred, h)} class="l grid" style="stroke-width:2.2" />
+      <path d={`M${h.x} 40V210`} class="l dash" /><text x={h.x - 8} y="230" class="s e">known to the model</text><text x={h.x + 8} y="230" class="s">held out, 52 weeks</text>
+    </g>; })}
+    <path d="M30 256h24" class="l" /><text x="60" y="260">data</text><path d="M134 256h24" class="l grid" style="stroke-width:2.2" /><text x="164" y="260">forecast</text><rect x="238" y="249" width="24" height="13" class="tgrid" /><text x="268" y="260">95% interval</text>
+  </Fragment>
+  <slot />
+</Fig>

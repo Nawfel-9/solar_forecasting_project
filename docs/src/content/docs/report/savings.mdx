@@ -1,0 +1,48 @@
+---
+title: From forecast to savings
+description: How two forecasts become an hourly energy balance and a sum of money.
+---
+import Alignment from '../../../components/figures/Alignment.astro';
+import Balance from '../../../components/figures/Balance.astro';
+import Eq from '../../../components/Eq.astro';
+
+This chapter follows what happens after a click on **Generate Forecast & Estimate Savings**.
+
+## One time axis
+
+The solar forecast is hourly and the demand forecast weekly. Everything is brought to one row per hour.
+
+<Alignment>Three forecast weeks on the common time axis. Dashed lines mark the start of each demand week.</Alignment>
+
+- **Consumption** of a week is spread evenly over its 168 hours.
+- **Price** is the cost of the week divided by its consumption, in dollars per kilowatt-hour.
+
+Demand is therefore flat within a week. The simulation cannot see that a building uses more in the evening than at 4 a.m.
+
+## Resizing the plant
+
+The network was trained on the 7.5 MW reference plant. The user's plant is obtained by proportion, then reduced by the efficiency <Eq inline tex={String.raw`\eta`} />, which covers inverter, wiring and ageing losses (85% by default):
+
+<Eq tex={String.raw`E_{\text{solar}} = E_{\text{reference}} \cdot \frac{\text{panels} \times \text{capacity}}{7{,}500\ \text{kW}} \cdot \eta`} />
+
+No new training is needed for a different size.
+
+## The hourly balance
+
+Each hour, solar energy first covers demand. What remains is exported, and what is missing is imported.
+
+<Balance>One simulated day with a plant of 300 MW, forty times the default. At this size, midday production exceeds demand.</Balance>
+
+<Eq tex={String.raw`\begin{aligned} \text{used on site} &= \min(E_{\text{solar}},\ E_{\text{demand}}) \\ \text{exported} &= E_{\text{solar}} - \text{used on site} \\ \text{imported} &= E_{\text{demand}} - \text{used on site} \end{aligned}`} />
+
+The savings are the difference between two bills, added over all hours:
+
+<Eq tex={String.raw`\text{savings} = \underbrace{\sum E_{\text{demand}} \cdot p}_{\text{bill without solar}} \;-\; \underbrace{\Bigl(\sum \text{imported} \cdot p \;-\; \sum \text{exported} \cdot p_{\text{export}}\Bigr)}_{\text{bill with solar}}`} />
+
+Here <Eq inline tex="p" /> is the grid price of the hour and <Eq inline tex={String.raw`p_{\text{export}}`} /> the export tariff, $0.05 per kWh by default.
+
+## What the app shows
+
+The app also reports a **gross value of solar**: all energy produced multiplied by the average price. It ignores the lower value of exports, so for large plants it is higher than the net savings. Use the net savings to judge a project.
+
+The estimate covers energy only. The purchase, installation and maintenance of the panels are not included.

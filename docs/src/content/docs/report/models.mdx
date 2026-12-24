@@ -1,0 +1,64 @@
+---
+title: Forecasting models
+description: A recurrent network for solar power and SARIMA for demand.
+---
+import Network from '../../../components/figures/Network.astro';
+import Rolling from '../../../components/figures/Rolling.astro';
+import Eq from '../../../components/Eq.astro';
+
+## Solar power: a recurrent network
+
+The solar model reads the last 168 hours, one week, and predicts the next 12. It is small, with 12,876 parameters.
+
+<Network>The network, read from bottom to top, with a real input week from June 2022. Attention weights are the average over 1,000 test windows.</Network>
+
+**Two readings of the week.** An LSTM is a network that reads a sequence step by step and carries a memory along. This one is bidirectional: one pass reads from the oldest hour to the newest and another reads in reverse. Each hour ends up described by 64 numbers, 32 from each pass.
+
+**Attention.** A small layer gives each hour a score <Eq inline tex="e_t" />, turns the scores into weights that sum to one, and averages the 168 descriptions <Eq inline tex="h_t" /> into a single vector:
+
+<Eq tex={String.raw`\alpha_t = \frac{\exp(e_t)}{\sum_k \exp(e_k)} \qquad c = \sum_{t=1}^{168} \alpha_t\, h_t`} />
+
+Attention is often expected to pick out moments such as the same hour yesterday. The trained model does something simpler. It puts 97% of the weight on the first four hours of the window, where the backward pass has just finished reading the whole week. In practice, attention selects the summary made by the backward pass.
+
+**Output.** A linear layer turns the vector into 12 power values at once. The values are standardised, so night-time is a negative number at this stage. After conversion back to watts, anything below zero is set to zero.
+
+## Reaching a full year
+
+Twelve hours are far from a year, so the model is applied repeatedly. After each pass its prediction joins the input, the oldest 12 hours leave, and the window moves forward.
+
+<Rolling>The first three of 730 passes needed for one year. The time axis of the input is shortened.</Rolling>
+
+Predicting blocks reduces the number of times the model reads its own output from 8,760 to 730. The calendar values of future hours are known exactly, so the model never loses track of the season, even when its whole input is predicted.
+
+### How the design evolved
+
+The first version predicted one hour at a time from power alone. It worked for a few hours, then flattened out and lost the yearly cycle. Tuning and a larger network did not help, since the input held no information about the date. Two changes solved it: **the sine and cosine calendar values**, and **predicting blocks of hours**.
+
+## Training
+
+| Setting | Value |
+|---|---|
+| Loss | mean squared error on standardised power |
+| Optimiser | AdamW, learning rate 0.0016, weight decay 0.00002 |
+| Batch size | 128 windows |
+| Learning rate schedule | divided by 10 after 10 epochs without progress |
+| Early stopping | after 15 epochs without progress, at most 50 epochs |
+| Gradient clipping | norm 1.0 |
+
+The values come from an Optuna search. The version with the lowest validation error is kept.
+
+## Demand: SARIMA
+
+Consumption and cost each have their own SARIMA model. SARIMA predicts a value from recent values, recent errors and the same period one season earlier.
+
+<Eq tex={String.raw`\text{SARIMA}\;(\underbrace{1,\,1,\,1}_{\text{week to week}})\;(\underbrace{1,\,1,\,0}_{\text{year to year}})_{52}`} />
+
+| Term | Meaning here |
+|---|---|
+| First 1, 1, 1 | uses last week's value, works on week-to-week changes, corrects for the last error |
+| Second 1, 1, 0 | uses last year's value and works on year-to-year changes, without a seasonal error term |
+| 52 | length of the season, in weeks |
+
+The orders were chosen from autocorrelation plots. An automatic search was tried but needed more memory than was available.
+
+SARIMA also returns a 95% interval. The app draws it, but the savings use only the central forecast.

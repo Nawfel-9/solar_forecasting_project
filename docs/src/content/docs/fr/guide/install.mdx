@@ -1,0 +1,74 @@
+---
+title: Installer et lancer
+description: Préparer l’environnement, entraîner les modèles de la demande et ouvrir l’application.
+---
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Il faut Python 3.11 ou plus récent, et Git. Une carte graphique n’est pas nécessaire pour lancer l’application.
+
+<Steps>
+
+1. **Récupérer le code**
+
+   ```bash
+   git clone https://github.com/Nawfel-9/solar_forecasting_project
+   cd solar_forecasting_project
+   ```
+
+2. **Créer un environnement**
+
+   ```bash
+   conda create -n solar_env python=3.11 -y
+   conda activate solar_env
+   ```
+
+3. **Installer PyTorch**
+
+   Cette commande convient aux ordinateurs sans carte NVIDIA ni AMD. Pour les autres, utilisez le [sélecteur PyTorch](https://pytorch.org/get-started/locally/).
+
+   ```bash
+   pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+   ```
+
+4. **Installer les autres bibliothèques**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+5. **Entraîner les modèles de la demande**
+
+   À faire une seule fois, en quelques minutes. Le modèle solaire est déjà dans le dépôt.
+
+   ```bash
+   python train/train_sarima.py
+   ```
+
+6. **Ouvrir l’application**
+
+   ```bash
+   streamlit run app.py
+   ```
+
+   Elle s’ouvre à l’adresse `http://localhost:8501`. Appuyez sur `Ctrl+C` dans le terminal pour l’arrêter.
+
+</Steps>
+
+<Aside type="caution" title="Les modèles de la demande ne sont pas dans le dépôt">
+Sans l’étape 5, l’application affiche une erreur pour la consommation et le coût.
+</Aside>
+
+## Réglages de l’application
+
+L’interface de l’application est en anglais.
+
+| Réglage | Sens | Par défaut |
+|---|---|---|
+| Forecast Horizon | 1 mois, 6 mois ou 1 an | 1 mois |
+| Number of Solar Panels | taille de la centrale simulée | 10 000 |
+| Capacity per Panel | puissance nominale d’un panneau | 0,750 kW |
+| System Efficiency | ce qui reste après les pertes de l’onduleur, du câblage et du vieillissement | 85 % |
+| Export Tariff | prix reçu pour l’énergie exportée | 0,05 $ par kWh |
+| Chart Engine | les graphiques Plotly permettent le zoom, ceux de Matplotlib sont fixes | Plotly |
+
+La demande simulée est toujours celle de toutes les données de New York. Une petite centrale montre donc des économies relatives très faibles.

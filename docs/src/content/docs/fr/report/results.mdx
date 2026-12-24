@@ -1,0 +1,75 @@
+---
+title: Résultats
+description: Précision sur des données jamais vues, et économies selon la taille de la centrale.
+---
+import Weeks from '../../../../components/figures/Weeks.astro';
+import Year from '../../../../components/figures/Year.astro';
+import Backtest from '../../../../components/figures/Backtest.astro';
+import Sizing from '../../../../components/figures/Sizing.astro';
+
+Toutes les précisions ci-dessous sont mesurées sur des données que le modèle évalué n’a pas vues pendant l’entraînement.
+
+## Prévision solaire à 12 heures
+
+La période de test va de janvier 2021 à décembre 2023. Le réseau est comparé à deux règles qui ne demandent aucun entraînement :
+
+- **Moyenne du calendrier :** la puissance moyenne de 2009 à 2020 à la même heure, à 7 jours près de la même date.
+- **Même heure la veille.**
+
+| Méthode | Erreur moyenne | Erreur quadratique (RMSE) | R² |
+|---|---|---|---|
+| Moyenne du calendrier | **597 kW** | **1 094 kW** | **0,706** |
+| LSTM avec attention | 618 kW | 1 108 kW | 0,698 |
+| Même heure la veille | 658 kW | 1 409 kW | 0,512 |
+
+Pour comparaison, la centrale produit 1 307 kW en moyenne et jusqu’à 8 256 kW. Le réseau bat nettement la valeur de la veille, mais **pas la moyenne du calendrier**.
+
+<Weeks>Deux semaines de test, prévues par blocs de 12 heures à partir de la semaine précédente. Le modèle connaît la forme et la durée du jour, mais ne sait pas s’il sera nuageux.</Weeks>
+
+La figure montre pourquoi. Les nuages causent la plus grande partie de l’erreur restante, et rien dans l’entrée ne les annonce. Sans cette information, la meilleure stratégie est de prévoir une journée typique, ce que fait la moyenne du calendrier.
+
+## Prévision solaire sur un an
+
+Le problème initial était une prévision qui se dégradait après quelques heures. Pour le vérifier, le modèle a été lancé à partir de 48 dates réparties sur les deux premières années de test, puis laissé seul avec ses propres sorties pendant un an.
+
+| Horizon | Erreur moyenne, LSTM | Erreur moyenne, calendrier | Erreur sur l’énergie totale |
+|---|---|---|---|
+| 24 heures | 572 kW | 554 kW | 58,8 % |
+| 30 jours | 611 kW | 592 kW | 8,7 % |
+| 180 jours | 615 kW | 595 kW | 4,9 % |
+| 365 jours | 614 kW | 594 kW | 4,4 % |
+
+**La prévision ne se dégrade plus.** L’erreur horaire est presque la même après un mois et après un an. Les totaux deviennent plus précis avec le temps, car les jours ensoleillés et nuageux se compensent ; c’est ce qui compte pour les économies.
+
+<Year>Une seule exécution sur 2021, après les dernières données d’entraînement et sans correction en route. La courbe garde les saisons toute l’année.</Year>
+
+Le modèle prévoit un peu trop bas : 4,3 % d’énergie en moins sur un an. Les économies sont donc légèrement prudentes.
+
+## Prévision de la demande
+
+Les 52 dernières semaines ont été retirées, les modèles réentraînés, et leurs prévisions comparées à ces semaines.
+
+<Backtest>Prévisions pour les 52 semaines cachées, avec l’année qui les précède.</Backtest>
+
+| Méthode | Erreur, consommation | Erreur, coût |
+|---|---|---|
+| SARIMA | **12,6 %** | **13,8 %** |
+| Répéter l’année précédente | 17,5 % | 18,1 % |
+| Moyenne de l’année précédente | 23,8 % | 31,1 % |
+
+SARIMA fait mieux que les deux règles. Une partie de l’erreur restante est impossible à supprimer, car la division de chaque mois en semaines est aléatoire. Toutes les semaines cachées sont dans l’intervalle à 95 %, ce qui suggère qu’il est plus large que nécessaire. Il s’agit d’une seule période de test.
+
+## Économies
+
+Avec les réglages par défaut, l’application donne :
+
+| Horizon | Énergie solaire | Économies nettes | Facture sans solaire |
+|---|---|---|---|
+| 1 mois (janvier 2024) | 0,53 GWh | 0,11 million $ | 23,7 millions $ |
+| 1 an (2024) | 9,63 GWh | 1,81 million $ | 190,6 millions $ |
+
+La demande est celle d’un très grand ensemble de bâtiments, environ 113 MW en moyenne. Une centrale de 7,5 MW en couvre 1 % et n’a jamais rien à exporter.
+
+<Sizing>La même année simulée pour des centrales jusqu’à 600 MW. L’export commence vers 150 MW ; à partir de là, chaque panneau supplémentaire rapporte moins.</Sizing>
+
+Le tarif d’export n’a donc aucun effet en dessous d’environ 150 MW, soit 200 000 panneaux.

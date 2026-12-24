@@ -1,0 +1,22 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const s = [{ mwp: 0, self: 0, exp: 0, save: 0 }, ...data.sweep];
+const X = (v: number, o: number) => o + (v / 600) * 310, Y = (v: number, hi: number) => 210 - (v / hi) * 170;
+const p = (k: (r: any) => number, o: number, hi: number) => 'M' + s.map((r) => `${X(r.mwp, o)} ${Y(k(r), hi)}`).join('L');
+---
+<Fig n={13} h={262} alt="All solar energy is used on site up to about 150 MW of capacity. Beyond that exports grow and each added megawatt saves less.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">Where the energy goes, GWh per year</text>
+    <text x="395" y="18" class="p">b</text><text x="411" y="18" class="h">Net savings, million $ per year</text>
+    {[0, 400, 800].map((v) => <g><path d={`M36 ${Y(v, 800)}H346`} class="l thin" /><text x="28" y={Y(v, 800) + 4} class="s e">{v}</text></g>)}
+    {[0, 50, 100].map((v) => <g><path d={`M430 ${Y(v, 100)}H740`} class="l thin" /><text x="422" y={Y(v, 100) + 4} class="s e">{v}</text></g>)}
+    <path d={`${p((r) => r.self + r.exp, 36, 800)}L346 210H36Z`} class="tsun" /><path d={`${p((r) => r.self, 36, 800)}L346 210H36Z`} class="tsun" />
+    <path d={p((r) => r.self + r.exp, 36, 800)} class="l sun" /><path d={p((r) => r.self, 36, 800)} class="l sun" />
+    <text x="290" y="108" class="c">exported</text><text x="270" y="176" class="c">used on site</text>
+    <path d={`M430 210L${430 + (310 * 414.6) / 600} 40`} class="l dash" /><text x="604" y="56" class="s e">if nothing were exported</text>
+    <path d={p((r) => r.save, 430, 100)} class="l grid" style="stroke-width:2.2" /><text x="700" y="82" class="gridt c">simulated</text>
+    {[36, 430].map((o) => <g>{[0, 200, 400, 600].map((v) => <text x={X(v, o)} y="230" class="s c">{v}</text>)}<text x={o + 155} y="252" class="s c">installed capacity, MW</text></g>)}
+  </Fragment>
+  <slot />
+</Fig>

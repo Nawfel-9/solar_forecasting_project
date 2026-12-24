@@ -1,0 +1,29 @@
+---
+title: Introduction
+description: The problem, the approach and the difficulties.
+---
+
+The value of a solar plant depends on more than the energy it produces. A kilowatt-hour used on site replaces one bought at the grid price. A kilowatt-hour that nobody needs at that moment is sold for much less. To estimate savings, we need to know **how much is produced and how much is needed in the same hour**.
+
+This project makes that estimate in three steps:
+
+1. Forecast hourly solar power for a reference plant.
+2. Forecast weekly electricity consumption and cost.
+3. Bring both to an hourly scale, resize the plant to the user's choice, and price every hour.
+
+The result is a [Streamlit](https://streamlit.io) app. The user sets the number of panels, their capacity, the system efficiency and the price paid for exported energy, then reads the forecast and the savings.
+
+## What makes it difficult
+
+**The series have different rhythms.** Solar power is hourly and drops to zero every night. Consumption and cost are weekly, with a yearly cycle. One model would suit neither well, so each gets its own.
+
+**The horizon is long.** A year holds 8,760 hours. A model that predicts one hour at a time must feed its own output back 8,760 times, and small errors grow. [Chapter 3](../models/) explains how predicting blocks of 12 hours limits this.
+
+**Measured solar production was not available.** The solar history is calculated from weather records with a physical model. "Actual" solar power in this report therefore means simulated from recorded weather, not read from a meter.
+
+## Data sources
+
+| Series | Source | Period | Frequency |
+|---|---|---|---|
+| Solar irradiance and temperature | [NSRDB](https://nsrdb.nrel.gov/data-viewer), New York City | 2009 to 2023 | hourly |
+| Electricity consumption and cost | [NYC Open Data](https://data.cityofnewyork.us/Housing-Development/Electric-Consumption-And-Cost-2010-Feb-2025-/jr24-e7cr), public housing | from 2010 | monthly |

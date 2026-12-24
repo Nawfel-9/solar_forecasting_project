@@ -1,0 +1,16 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, px, py } from '../plot';
+const y = data.year, b = { x: 44, y: 30, w: 706, h: 190, hi: 65 }; const mo = ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'];
+---
+<Fig n={11} h={260} alt="Daily energy through 2021: scattered simulated days around one smooth predicted curve that keeps the yearly shape.">
+  <Fragment slot="art">
+    {[0, 20, 40, 60].map((v) => <g><path d={`M44 ${py(b, v)}H750`} class="l thin" /><text x="36" y={py(b, v) + 4} class="s e">{v}</text></g>)}
+    {y.actual.map((v, i) => <circle cx={px(b, i, 365)} cy={py(b, v)} r="2" fill="var(--ink-2)" opacity="0.65" />)}
+    <path d={line(y.pred, b)} class="l sun" style="stroke-width:2.4" />
+    {mo.map((m, i) => <text x={44 + (706 * (i * 61 + 15)) / 365} y="240" class="s c">{m}</text>)}
+    <text x="0" y="14" class="s">MWh per day</text><circle cx="520" cy="10" r="2.5" fill="var(--ink-2)" /><text x="530" y="14">simulated day</text><path d="M632 10h24" class="l sun" /><text x="662" y="14">predicted</text>
+  </Fragment>
+  <slot />
+</Fig>

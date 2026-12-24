@@ -1,0 +1,46 @@
+---
+title: Reconstruire et réentraîner
+description: Recréer les données d’apprentissage et les modèles à partir des fichiers bruts.
+---
+
+Les données préparées et le modèle solaire sont dans le dépôt. Cette page ne sert que pour changer le lieu, la centrale ou les modèles.
+
+## 1. Obtenir les fichiers bruts
+
+Placez les deux fichiers dans `data/`. Leurs noms doivent correspondre à ceux de `config.yaml`.
+
+| Fichier | Source |
+|---|---|
+| `generated_2009_2023.csv` | météo horaire de New York (Kaggle, *Solar Power Generation and Consumption Dataset*) |
+| `Electric_Consumption_And_Cost__2010_-_Feb_2025__20250311.csv` | [NYC Open Data](https://data.cityofnewyork.us/Housing-Development/Electric-Consumption-And-Cost-2010-Feb-2025-/jr24-e7cr) |
+
+## 2. Préparer les données
+
+```bash
+python scripts/build_generation_data.py
+python scripts/build_consumption_data.py
+```
+
+Les fichiers `energy_generated.csv`, `energy_consumed.csv` et `energy_cost.csv` sont écrits dans `data/preprocessed/`.
+
+## 3. Entraîner
+
+```bash
+python train/train_sarima.py   # quelques minutes
+python train/train_lstm.py     # carte graphique recommandée
+```
+
+Les modèles sont enregistrés dans `models/artifacts/` et les graphiques d’entraînement dans `reports/figures/`.
+
+Pour chercher d’abord de nouveaux réglages du réseau, mettez `run_optuna_search: true` dans `config.yaml`. La recherche fait 50 essais.
+
+## Changements courants
+
+| Pour changer | Modifier dans `config.yaml` | Puis lancer |
+|---|---|---|
+| Le lieu ou l’angle des panneaux | `generation_estimation` | script de production, entraînement du LSTM |
+| La centrale de référence | `system_pdc0_watts` **et** `lstm_reference_system` | script de production, entraînement du LSTM |
+| La longueur d’entrée ou de sortie | `lstm_time_steps`, `output_chunk_size` | entraînement du LSTM |
+| Les ordres SARIMA | `sarima_params` | entraînement SARIMA |
+
+Les deux réglages de la centrale de référence doivent décrire la même centrale. Sinon, les économies sont mal calculées.

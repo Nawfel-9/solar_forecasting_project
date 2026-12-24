@@ -1,0 +1,25 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, area } from '../plot';
+const d = data.weeks3, x = 150, w = 590;
+const ticks = Array.from({ length: 22 }, (_, i) => x + (i * w) / 21);
+const jumps = d.cons.map((v, i) => (i && v !== d.cons[i - 1] ? i : 0)).filter(Boolean);
+const cx = x + (w * 300) / 503;
+---
+<Fig n={8} h={350} alt="Hourly solar power, weekly consumption and weekly price drawn on one hourly time axis for three weeks of June 2024.">
+  <Fragment slot="art">
+    {jumps.map((i) => <path d={`M${x + (i * w) / 503} 20V300`} class="l thin dash" />)}
+    <text x="0" y="50" class="h sunt">Generation</text><text x="0" y="68" class="s">already hourly, MW</text>
+    <path d={area(d.gen, { x, y: 24, w, h: 66, hi: 5.4 })} class="tsun" /><path d={line(d.gen, { x, y: 24, w, h: 66, hi: 5.4 })} class="l sun" style="stroke-width:1.2" /><path d={`M${x} 90H740`} class="l" />
+    <text x="0" y="146" class="h gridt">Consumption</text><text x="0" y="164" class="s">weekly kWh ÷ 168</text>
+    <path d={area(d.cons, { x, y: 116, w, h: 66, hi: 170 })} class="tgrid" /><path d={line(d.cons, { x, y: 116, w, h: 66, hi: 170 })} class="l grid" /><path d={`M${x} 182H740`} class="l" />
+    <text x="0" y="238" class="h gridt">Price</text><text x="0" y="256" class="s">weekly $ ÷ weekly kWh</text>
+    <path d={line(d.price, { x, y: 208, w, h: 66, hi: 0.26 })} class="l grid" /><path d={`M${x} 274H740`} class="l" />
+    {ticks.map((t, i) => <path d={`M${t} 274v${i % 7 ? 4 : 8}`} class="l" style="stroke-width:1" />)}
+    <text x={x} y="300" class="s">7 June 2024</text><text x="740" y="300" class="s e">28 June</text>
+    <rect x={cx - 3} y="14" width="6" height="266" fill="none" class="l" /><path d={`M${cx} 284V318`} class="l" marker-end="url(#a8)" />
+    <text x={cx} y="338" class="c">one hour = one row of the simulation</text>
+  </Fragment>
+  <slot />
+</Fig>

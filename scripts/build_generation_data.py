@@ -54,8 +54,8 @@ def estimate_hourly_dc_power(
 ) -> pd.Series:
     """Compute hourly DC power output (W) for a PV system using PVLib.
 
-    Uses the PVWatts DC model with SAPM cell temperature and the Perez
-    diffuse irradiance decomposition.
+    Uses the PVWatts DC model with SAPM cell temperature and the
+    isotropic sky model for diffuse irradiance (the PVLib default).
 
     Args:
         df_input_data: DataFrame with a DatetimeIndex (or Year/Month/Day/Hour

@@ -1,0 +1,60 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, area } from '../plot';
+const gen = data.weeks.summer.actual.slice(0, 96);
+const cons = data.sarima.consumed.series.slice(-156), cost = data.sarima.cost.series.slice(-156);
+const g = { x: 20, y: 74, w: 180, h: 62, hi: 7.5 }, c = { x: 20, y: 238, w: 180, h: 62, lo: 0, hi: 46 };
+const day = data.day.gen_ref_mw.map((v) => v * 34), dem = data.day.cons_mw.map(() => 116.65);
+const b = { x: 552, y: 120, w: 188, h: 104, hi: 180 };
+const cells = [0, 1, 2, 3, 4];
+---
+<Fig n={1} h={345} alt="Overview: solar history goes through an LSTM, demand history through SARIMA, and both forecasts meet in an hourly energy balance that gives net savings.">
+  <Fragment slot="art">
+    <text x="20" y="20" class="p">a</text><text x="36" y="20" class="h">History</text>
+    <text x="286" y="20" class="p">b</text><text x="302" y="20" class="h">Forecast</text>
+    <text x="552" y="20" class="p">c</text><text x="567" y="20" class="h">Simulation</text>
+    <path d="M20 32H200M286 32H466M552 32H740" class="l thin" />
+
+    <text x="20" y="58" class="sunt">Solar power, every hour</text>
+    <path d={area(gen, g)} class="tsun" /><path d={line(gen, g)} class="l sun" /><path d="M20 136H200" class="l" />
+    <text x="20" y="155" class="s">2009–2023, from irradiance</text>
+
+    <text x="20" y="222" class="gridt">Consumption and cost, every week</text>
+    <path d={line(cons, c)} class="l grid" /><path d={line(cost.map((v) => v * 3), c)} class="l grid" style="stroke-width:1;opacity:.6" /><path d="M20 300H200" class="l" />
+    <text x="20" y="319" class="s">2010–2023, New York City</text>
+
+    <path d="M208 105H276" class="l sun" marker-end="url(#as1)" /><text x="242" y="96" class="s c">last 168 h</text>
+    <path d="M208 269H276" class="l grid" marker-end="url(#ag1)" /><text x="242" y="260" class="s c">all weeks</text>
+
+    {cells.map((i) => <g>
+      <path d={`M${296 + i * 40} 113L376 88`} class="l thin" />
+      <circle cx={296 + i * 40} cy="124" r="10" class="box" />
+      {i < 4 && <path d={`M${308 + i * 40} 120h16`} class="l" marker-end="url(#a1)" />}
+      {i < 4 && <path d={`M${324 + i * 40} 128h-16`} class="l grid" marker-end="url(#ag1)" />}
+    </g>)}
+    <circle cx="376" cy="80" r="9" class="fsun" />
+    <text x="394" y="84">attention</text>
+    <text x="376" y="58" class="h c">Bidirectional LSTM</text>
+    <text x="376" y="155" class="s c">12 hours at a time, repeated</text>
+
+    <text x="376" y="222" class="h c">SARIMA, one per series</text>
+    <text x="376" y="265" class="mr c">(1, 1, 1) (1, 1, 0)<tspan dy="5" font-size="12">52</tspan></text>
+    <path d="M304 280v8h56v-8M368 280v8h76v-8" class="l thin" />
+    <text x="326" y="304" class="s c">week to week</text><text x="414" y="304" class="s c">year to year</text>
+
+    <path d="M470 105C515 105 505 150 542 150" class="l sun" marker-end="url(#as1)" /><text x="490" y="93" class="s">kW</text>
+    <path d="M470 269C515 269 505 200 542 200" class="l grid" marker-end="url(#ag1)" /><text x="482" y="288" class="s">kWh, $</text>
+
+    <text x="552" y="58">One balance for each hour</text>
+    <text x="552" y="76" class="s">panels, capacity, efficiency, tariff</text>
+    <path d="M646 82V108" class="l" marker-end="url(#a1)" />
+    <path d={area(dem, b)} class="tgrid" /><path d={area(day, b)} fill="var(--paper)" /><path d={area(day, b)} class="tsun" />
+    <path d={line(day, b)} class="l sun" /><path d={line(dem, b)} class="l grid" /><path d="M552 224H740" class="l" />
+    <text x="552" y="242" class="s">0 h</text><text x="740" y="242" class="s e">24 h</text>
+    <path d="M646 236V274" class="l" marker-end="url(#a1)" />
+    <text x="646" y="299" class="h c">Net savings</text>
+    <text x="646" y="319" class="s c">bill without solar − bill with solar</text>
+  </Fragment>
+  <slot />
+</Fig>

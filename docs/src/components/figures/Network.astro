@@ -1,0 +1,48 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, area } from '../plot';
+const x0 = 150, W = 470, n = 168;
+// The input week ends at 12:00 UTC on 21 June 2022, so the next 12 hours are daytime in New York
+const w = [...data.window.slice(12), ...data.weeks.summer.actual.slice(24, 36)], out = data.weeks.summer.pred.slice(36, 48);
+const t = Array.from({ length: n }, (_, i) => i);
+const rows = [t.map((i) => Math.sin((2 * Math.PI * (i + 12)) / 24)), t.map((i) => Math.cos((2 * Math.PI * (i + 12)) / 24)), t.map((i) => 0.17 - i * 0.0007), t.map((i) => -0.985 - i * 0.00006)];
+const names = ['hour, sin', 'hour, cos', 'day of year, sin', 'day of year, cos'];
+const cells = Array.from({ length: 10 }, (_, i) => x0 + 10 + i * 50);
+const a = data.attention, mx = Math.max(...a);
+---
+<Fig n={6} top={14} h={556} alt="Network from bottom to top: a week of five input signals, a bidirectional LSTM, attention weights, a context vector and twelve predicted hours.">
+  <Fragment slot="art">
+    <text x="0" y="540" class="s">read upwards</text><path d="M34 522V494" class="l" marker-end="url(#a6)" />
+    <text x="0" y="384" class="h">Input</text><text x="0" y="402" class="s">one week of history</text>
+    <path d={area(w, { x: x0, y: 372, w: W, h: 48, hi: 7.6 })} class="tsun" /><path d={line(w, { x: x0, y: 372, w: W, h: 48, hi: 7.6 })} class="l sun" /><text x="632" y="404" class="sunt">power</text>
+    {rows.map((r, i) => <g><path d={line(r, { x: x0, y: 430 + i * 25, w: W, h: 16, lo: -1, hi: 1 })} class="l" style="stroke-width:1" /><text x="632" y={443 + i * 25} class="s">{names[i]}</text></g>)}
+    <path d={`M${x0} 528H${x0 + W}`} class="l" /><text x={x0} y="546" class="s">168 h ago</text><text x={x0 + W} y="546" class="s e">now</text>
+
+    <text x="0" y="296" class="h">Bidirectional</text><text x="0" y="313" class="h">LSTM</text>
+    {cells.map((x, i) => <g>
+      <path d={`M${x} 366V332`} class="l thin" marker-end="url(#a6)" />
+      <rect x={x - 13} y="274" width="26" height="22" rx="3" class="box" /><rect x={x - 13} y="304" width="26" height="22" rx="3" class="box tmodel" />
+      {i < 9 && <path d={`M${x + 15} 315H${x + 34}`} class="l" marker-end="url(#a6)" />}
+      {i < 9 && <path d={`M${x + 35} 285H${x + 16}`} class="l grid" marker-end="url(#ag6)" />}
+      <path d={`M${x} 272V238`} class="l thin" marker-end="url(#a6)" />
+    </g>)}
+    <text x="632" y="290" class="gridt">reads backwards</text><text x="632" y="320">reads forwards</text>
+
+    <text x="0" y="214" class="h">Attention</text><text x="0" y="231" class="s">weight of each hour</text>
+    {a.map((v, i) => v / mx > 0.004 && <path d={`M${x0 + 10 + (i * 450) / 167} 232V${232 - (v / mx) * 56}`} class="l grid" style="stroke-width:2.4;stroke-linecap:butt" />)}
+    <path d={`M${x0} 232H${x0 + W}`} class="l" />
+    <text x="188" y="190" class="gridt">97% of the weight is on the first four hours,</text><text x="188" y="207" class="gridt">where the backward pass ends</text>
+
+    <path d="M385 172V150" class="l" marker-end="url(#a6)" /><text x="396" y="166" class="s">weighted sum</text>
+    <text x="0" y="142" class="h">Context vector</text>
+    {Array.from({ length: 32 }, (_, i) => <rect x={257 + i * 8} y="130" width="8" height="15" class="tmodel" style={`fill:var(--ink);fill-opacity:${(0.06 + 0.4 * Math.abs(Math.sin(i * 1.9 + 0.6))).toFixed(2)};stroke:var(--paper)`} />)}
+    <text x="632" y="142">64 numbers</text>
+    <path d="M385 126V104" class="l" marker-end="url(#a6)" /><text x="396" y="120" class="s">linear layer</text>
+
+    <text x="0" y="60" class="h">Output</text><text x="0" y="77" class="s">next 12 hours</text>
+    {out.map((v, i) => <rect x={295 + i * 15} y={96 - Math.max(v * 13, 1)} width="11" height={Math.max(v * 13, 1)} class="fsun" />)}
+    <path d="M287 96H483" class="l" /><text x="632" y="80" class="sunt">12 power values</text>
+  </Fragment>
+  <slot />
+</Fig>

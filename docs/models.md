@@ -1,3 +1,5 @@
+> Developer notes. The full project report is at <https://nawfel-9.github.io/solar_forecasting_project/>.
+
 **Navigation:** [README](../README.md) · [Architecture](architecture.md) · [Data Pipeline](data_pipeline.md) · [Inference Pipeline](inference_pipeline.md)
 
 ---
@@ -44,9 +46,11 @@ ended in a ReLU, which made the average power, about 1.3 MW, the lowest possible
 ### Why Attention?
 
 A plain LSTM compresses the entire 168-step sequence into a single hidden state. Attention lets
-the model **look back** at all 168 outputs simultaneously and learn which time steps matter most
-for the current prediction — for example, the same hour yesterday, or sunrise yesterday relative
-to today's forecast window.
+the model weight all 168 outputs instead.
+
+In the committed model, about 97% of the weight falls on the first four hours of the window. That is
+where the backward pass has just read the whole week, so attention mostly selects the backward
+summary. It does not single out moments such as the same hour yesterday.
 
 ### Direct Multi-Step Forecasting Strategy
 
@@ -85,7 +89,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["Load energy_generated.csv\n5 columns, ~122k rows"] --> B["Split: train / val / test\n68% / 12% / 20%"]
+    A["Load energy_generated.csv\n5 columns, 131,472 rows"] --> B["Split: train / val / test\n68% / 12% / 20%"]
     B --> C["Fit StandardScaler on train target only\nSave → models/artifacts/lstm_scaler.pkl"]
     C --> D["Scale target column only\nTime features left as-is"]
     D --> E["create_lstm_sequences()\nSliding window: 168 in → 12 out\nX shape: N × 168 × 5\ny shape: N × 12"]
@@ -135,7 +139,7 @@ s=52: seasonal period = 52 weeks (annual cycle)
 
 ```mermaid
 graph LR
-    SERIES["Weekly time series\n~780 points (2010–2025)"]
+    SERIES["Weekly time series\n702 points (January 2010 to June 2023)"]
     SERIES --> SARIMA["SARIMAX.fit()\ndisp=False\nenforce_stationarity=False\nenforce_invertibility=False"]
     SARIMA --> FITTED["Fitted SARIMAXResults object"]
     FITTED --> FORECAST["get_forecast(steps=N)\nReturns:\n  predicted_mean: pd.Series\n  conf_int: pd.DataFrame (lower, upper 95% CI)"]

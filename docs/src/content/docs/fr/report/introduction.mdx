@@ -1,0 +1,29 @@
+---
+title: Introduction
+description: Le problème, l’approche et les difficultés.
+---
+
+La valeur d’une centrale solaire ne dépend pas seulement de l’énergie qu’elle produit. Un kilowattheure utilisé sur place remplace un achat au prix du réseau. Un kilowattheure dont personne n’a besoin à cet instant est vendu beaucoup moins cher. Pour estimer les économies, il faut savoir **combien est produit et combien est nécessaire à la même heure**.
+
+Le projet fait cette estimation en trois étapes :
+
+1. Prévoir la puissance solaire horaire d’une centrale de référence.
+2. Prévoir la consommation et le coût hebdomadaires de l’électricité.
+3. Ramener les deux à l’échelle horaire, adapter la centrale au choix de l’utilisateur et donner un prix à chaque heure.
+
+Le résultat est une application [Streamlit](https://streamlit.io). L’utilisateur choisit le nombre de panneaux, leur puissance, le rendement du système et le prix de l’énergie exportée, puis lit la prévision et les économies.
+
+## Ce qui rend le problème difficile
+
+**Les séries ont des rythmes différents.** La puissance solaire est horaire et tombe à zéro chaque nuit. La consommation et le coût sont hebdomadaires, avec un cycle annuel. Un même modèle conviendrait mal aux deux ; chaque série a donc le sien.
+
+**L’horizon est long.** Une année compte 8 760 heures. Un modèle qui prévoit une heure à la fois doit réutiliser sa propre sortie 8 760 fois, et les petites erreurs grandissent. Le [chapitre 3](../models/) explique comment la prévision par blocs de 12 heures limite ce problème.
+
+**Aucune mesure de production solaire n’était disponible.** L’historique solaire est calculé à partir de relevés météo avec un modèle physique. Dans ce rapport, la puissance solaire « réelle » est donc simulée à partir de la météo enregistrée, et non lue sur un compteur.
+
+## Sources des données
+
+| Série | Source | Période | Fréquence |
+|---|---|---|---|
+| Irradiance solaire et température | [NSRDB](https://nsrdb.nrel.gov/data-viewer), New York | 2009 à 2023 | horaire |
+| Consommation et coût de l’électricité | [NYC Open Data](https://data.cityofnewyork.us/Housing-Development/Electric-Consumption-And-Cost-2010-Feb-2025-/jr24-e7cr), logements publics | à partir de 2010 | mensuelle |

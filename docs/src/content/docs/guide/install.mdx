@@ -1,0 +1,72 @@
+---
+title: Install and run
+description: Set up the environment, train the demand models and open the app.
+---
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+You need Python 3.11 or newer and Git. A graphics card is not required to run the app.
+
+<Steps>
+
+1. **Get the code**
+
+   ```bash
+   git clone https://github.com/Nawfel-9/solar_forecasting_project
+   cd solar_forecasting_project
+   ```
+
+2. **Create an environment**
+
+   ```bash
+   conda create -n solar_env python=3.11 -y
+   conda activate solar_env
+   ```
+
+3. **Install PyTorch**
+
+   This command is for computers without an NVIDIA or AMD card. For the others, use the [PyTorch selector](https://pytorch.org/get-started/locally/).
+
+   ```bash
+   pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+   ```
+
+4. **Install the other libraries**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+5. **Train the demand models**
+
+   This is needed once and takes a few minutes. The solar model is already in the repository.
+
+   ```bash
+   python train/train_sarima.py
+   ```
+
+6. **Open the app**
+
+   ```bash
+   streamlit run app.py
+   ```
+
+   It opens at `http://localhost:8501`. Press `Ctrl+C` in the terminal to stop it.
+
+</Steps>
+
+<Aside type="caution" title="The demand models are not in the repository">
+If you skip step 5, the app reports an error for consumption and cost.
+</Aside>
+
+## Settings in the app
+
+| Setting | Meaning | Default |
+|---|---|---|
+| Forecast Horizon | 1 month, 6 months or 1 year | 1 month |
+| Number of Solar Panels | size of the simulated plant | 10,000 |
+| Capacity per Panel | rated power of one panel | 0.750 kW |
+| System Efficiency | what remains after inverter, wiring and ageing losses | 85% |
+| Export Tariff | price received for exported energy | $0.05 per kWh |
+| Chart Engine | Plotly charts can be zoomed, Matplotlib charts are static | Plotly |
+
+The simulated demand is always that of the full NYC dataset. A small plant therefore shows very small relative savings.

@@ -1,0 +1,25 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const P = (h: number, r = 100) => [560 + r * Math.sin((h * Math.PI) / 12), 165 - r * Math.cos((h * Math.PI) / 12)];
+const rad = (h: number) => 3 + 8 * Math.sqrt(data.hourly[h] / 4.22);
+const H = Array.from({ length: 24 }, (_, h) => h);
+---
+<Fig n={3} h={305} alt="On a line, hour 23 and hour 0 are far apart. On a circle they are neighbours.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">Hour as a number</text>
+    <path d="M20 150H350" class="l" />
+    {H.map((h) => <circle cx={20 + h * 14.35} cy="150" r={rad(h)} class="fsun" />)}
+    <text x="20" y="184" class="c">0</text><text x="192" y="184" class="c">12</text><text x="350" y="184" class="c">23</text>
+    <path d="M20 128C20 74 350 74 350 128" class="l grid dash" marker-start="url(#ag3)" marker-end="url(#ag3)" />
+    <text x="185" y="80" class="gridt c">one hour apart, but 23 units away</text>
+
+    <text x="410" y="18" class="p">b</text><text x="426" y="18" class="h">Hour as a point on a circle</text>
+    <path d="M428 165H692M560 285V45" class="l thin" /><circle cx="560" cy="165" r="100" class="l" />
+    {H.map((h) => { const [x, y] = P(h); return <circle cx={x} cy={y} r={rad(h)} class="fsun" />; })}
+    {[0, 6, 12, 18, 23].map((h) => { const [x, y] = P(h, 124); return <text x={x} y={y + 5} class="c">{h}</text>; })}
+    <text x="622" y="159" class="mr">sin</text><text x="567" y="112" class="mr">cos</text>
+    <text x="586" y="50" class="gridt">neighbours</text>
+  </Fragment>
+  <slot />
+</Fig>

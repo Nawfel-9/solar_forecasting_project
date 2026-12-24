@@ -1,0 +1,75 @@
+---
+title: Results
+description: Accuracy on unseen data, and the savings for different plant sizes.
+---
+import Weeks from '../../../components/figures/Weeks.astro';
+import Year from '../../../components/figures/Year.astro';
+import Backtest from '../../../components/figures/Backtest.astro';
+import Sizing from '../../../components/figures/Sizing.astro';
+
+All accuracy figures below use data that the evaluated model did not see during training.
+
+## Solar forecast, 12 hours ahead
+
+The test period runs from January 2021 to December 2023. The network is compared with two rules that need no training:
+
+- **Calendar average:** the mean power of 2009 to 2020 at the same hour, within 7 days of the same date.
+- **Same hour yesterday.**
+
+| Method | Mean error | Root mean square error | R² |
+|---|---|---|---|
+| Calendar average | **597 kW** | **1,094 kW** | **0.706** |
+| LSTM with attention | 618 kW | 1,108 kW | 0.698 |
+| Same hour yesterday | 658 kW | 1,409 kW | 0.512 |
+
+For scale, the plant produces 1,307 kW on average and up to 8,256 kW. The network clearly beats yesterday's value, but **not the calendar average**.
+
+<Weeks>Two test weeks, predicted in blocks of 12 hours from the week before. The model knows the shape and length of the day, but not whether it will be cloudy.</Weeks>
+
+The figure shows why. Clouds cause most of the remaining error, and nothing in the input announces them. Without that information, the best strategy is to predict a typical day, which is what the calendar average does.
+
+## Solar forecast over a year
+
+The original problem was a forecast that decayed after a few hours. To check it, the model was started from 48 dates spread over the first two test years and left to run on its own output for a year.
+
+| Horizon | Mean error, LSTM | Mean error, calendar average | Error on total energy |
+|---|---|---|---|
+| 24 hours | 572 kW | 554 kW | 58.8% |
+| 30 days | 611 kW | 592 kW | 8.7% |
+| 180 days | 615 kW | 595 kW | 4.9% |
+| 365 days | 614 kW | 594 kW | 4.4% |
+
+**The forecast no longer decays.** Hourly error is nearly the same after a month and after a year. Totals become more accurate with time as sunny and cloudy days cancel out, which is what matters for savings.
+
+<Year>A single run over 2021 after the last training data, with no correction along the way. The curve keeps the seasons for the entire year.</Year>
+
+The model leans low: it predicts 4.3% too little energy over a year, so the savings are slightly cautious.
+
+## Demand forecast
+
+The last 52 weeks were removed, the models retrained, and their forecasts compared with those weeks.
+
+<Backtest>Forecasts for the 52 held-out weeks and the year before them.</Backtest>
+
+| Method | Consumption error | Cost error |
+|---|---|---|
+| SARIMA | **12.6%** | **13.8%** |
+| Repeat last year | 17.5% | 18.1% |
+| Average of last year | 23.8% | 31.1% |
+
+SARIMA improves on both rules. Part of the remaining error cannot be removed, because the split of each month into weeks is random. All held-out weeks fall inside the 95% interval, which suggests the interval is wider than it needs to be. This is one test period only.
+
+## Savings
+
+With the default settings, the app gives:
+
+| Horizon | Solar energy | Net savings | Bill without solar |
+|---|---|---|---|
+| 1 month (January 2024) | 0.53 GWh | $0.11 million | $23.7 million |
+| 1 year (2024) | 9.63 GWh | $1.81 million | $190.6 million |
+
+The demand is that of a very large group of buildings, about 113 MW on average. A 7.5 MW plant covers 1% of it and never has anything to export.
+
+<Sizing>The same year simulated for plants up to 600 MW. Exports begin at about 150 MW, and from there each additional panel is worth less.</Sizing>
+
+The export tariff therefore has no effect below roughly 150 MW, or 200,000 panels.

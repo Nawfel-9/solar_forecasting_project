@@ -1,0 +1,18 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, py } from '../plot';
+const P = [['a', 'June 2022', data.weeks.summer, 40], ['b', 'December 2022', data.weeks.winter, 220]] as const;
+---
+<Fig n={10} h={390} alt="Measured and predicted power for one week in June and one in December 2022. The model follows the daily shape but not cloudy days.">
+  <Fragment slot="art">
+    {P.map(([k, t, d, y]) => { const b = { x: 44, y, w: 706, h: 120, hi: 8 }; return <g>
+      <text x="0" y={y - 16} class="p">{k}</text><text x="16" y={y - 16} class="h">{t}</text>
+      {[0, 4, 8].map((v) => <g><path d={`M44 ${py(b, v)}H750`} class="l thin" /><text x="36" y={py(b, v) + 4} class="s e">{v}</text></g>)}
+      <path d={line(d.actual, b)} class="l" /><path d={line(d.pred, b)} class="l sun" style="stroke-width:2.2" />
+      {Array.from({ length: 7 }, (_, i) => <text x={44 + (706 * (i + 0.5)) / 7} y={y + 138} class="s c">day {i + 1}</text>)}
+    </g>; })}
+    <path d="M520 20h24" class="l" /><text x="550" y="24">simulated</text><path d="M632 20h24" class="l sun" style="stroke-width:2.2" /><text x="662" y="24">predicted, MW</text>
+  </Fragment>
+  <slot />
+</Fig>

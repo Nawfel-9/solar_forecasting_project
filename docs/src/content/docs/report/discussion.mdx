@@ -1,0 +1,33 @@
+---
+title: Discussion
+description: What the project shows, its limits and the next steps.
+---
+
+## What was learned
+
+**Information matters more than size.** A larger network did not cure the decaying forecast. Four calendar values did. The same lesson applies to the error that remains: it comes from missing weather, not from a lack of parameters.
+
+**Simple rules belong in every evaluation.** The curves in chapter 5 look convincing on their own. Only the comparison with a calendar average shows how much, or how little, the network has learned.
+
+**Different series deserve different models.** SARIMA handles 702 seasonal points with a handful of parameters. The network can learn from 131,472 hours.
+
+## Limits
+
+| Limit | Effect on the result |
+|---|---|
+| Solar history is simulated from weather records | Real plants also lose output to snow, dirt, shade and faults |
+| No weather forecast in the input | Individual cloudy days cannot be predicted |
+| Weekly demand is created from monthly bills | Differences between weeks are not real |
+| A year covers about 54 points, but the season is set to 52 | The yearly pattern of demand shifts slightly |
+| Demand is constant within a week | Use on site is misjudged when solar output is close to demand |
+| Purchase and maintenance costs are left out | Savings are not a return on investment |
+
+## Next steps
+
+In order of expected benefit:
+
+1. **Add weather to the input.** Forecast cloud cover and temperature would give the network what the calendar average lacks. This matters for the coming days. For a full year, no weather forecast exists and a typical year remains the best estimate.
+2. **Keep demand monthly,** or divide months by their real number of days. This removes the invented variation and the calendar drift.
+3. **Give demand a daily shape** from a public load profile, so that evenings differ from nights.
+4. **Carry uncertainty into the savings.** The demand models already return an interval, and the result could be a range instead of one number.
+5. **Include investment costs** to compute a payback time.

@@ -1,0 +1,71 @@
+---
+title: Code and configuration
+description: Where each part of the report lives in the repository.
+---
+import { FileTree } from '@astrojs/starlight/components';
+
+<FileTree>
+
+- app.py the web app, runs the whole forecast
+- config.yaml every path, model setting and default
+- scripts/
+  - build_generation_data.py weather to solar power
+  - build_consumption_data.py monthly bills to weekly values
+- train/
+  - train_lstm.py
+  - train_sarima.py
+- models/
+  - lstm_model.py
+  - sarima_model.py
+  - artifacts/ trained models
+- utils/
+  - preprocessing.py loading, scaling, calendar values, alignment
+  - evaluation.py hourly balance and savings
+  - visualisation.py charts
+  - config_loader.py
+- data/preprocessed/ prepared series
+- docs/ this site
+
+</FileTree>
+
+## From chapter to code
+
+| Topic | Function | File |
+|---|---|---|
+| Sunlight to power | `estimate_hourly_dc_power` | `scripts/build_generation_data.py` |
+| Calendar values | `add_cyclical_time_features` | `utils/preprocessing.py` |
+| Months to weeks | `create_weekly_series` | `scripts/build_consumption_data.py` |
+| Training windows | `create_lstm_sequences` | `utils/preprocessing.py` |
+| Network | `LSTMAttention` | `models/lstm_model.py` |
+| Gap before the forecast | `weekly_steps_to_cover` | `utils/preprocessing.py` |
+| Common time axis | `align_forecast_data` | `utils/preprocessing.py` |
+| Hourly balance | `calculate_financial_summary` | `utils/evaluation.py` |
+
+The repeated 12-hour prediction is written directly in `app.py`.
+
+## Configuration
+
+All settings are in `config.yaml`, grouped as follows:
+
+| Section | Controls |
+|---|---|
+| `data_paths`, `raw_data` | file names and folders |
+| `preprocessing` | input length and the train, validation and test split |
+| `lstm_params`, `training_params` | network size and training |
+| `sarima_params` | orders of the two demand models |
+| `generation_estimation` | location, panel angle and plant used to create the solar history |
+| `lstm_reference_system` | plant used to scale the forecast |
+| `forecast_horizons` | hours in each horizon offered by the app |
+| `app_settings` | default values in the sidebar |
+
+Two settings currently have no effect: `noct_module_temp`, because the temperature model does not use it, and `dropout`, which only applies to networks with two or more layers.
+
+## Work on this site
+
+```bash
+cd docs
+npm install
+npm run dev
+```
+
+The figures are SVG components in `docs/src/components/figures/`. They read measured values from `docs/src/data/results.json`, which `docs/evaluation/evaluate.py` creates.

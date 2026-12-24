@@ -1,0 +1,28 @@
+---
+title: How much would a solar plant save?
+description: A project report on forecasting solar generation and electricity demand in New York City.
+---
+import Overview from '../../components/figures/Overview.astro';
+
+<p class="byline">Naoufal El Khamkhoumi, Ilias Boudrika</p>
+
+<p class="abstract">This project forecasts the output of a solar plant and the electricity demand of New York City public housing, then simulates every hour of the coming month, six months or year to estimate the money saved. You choose the size of the plant in a small web app.</p>
+
+<Overview>Two histories are forecast separately, because they behave differently. Solar power follows the sun hour by hour and goes to a neural network. Consumption and cost follow the seasons and go to a statistical model. Both forecasts then meet in an hourly balance.</Overview>
+
+## Main results
+
+| Question | Answer |
+|---|---|
+| Does the solar forecast stay stable over a year? | Yes. Predicted yearly energy is 4.3% too low on average over the test years. |
+| Does the neural network beat a simple rule? | Not yet. Its average error is 618 kW, against 597 kW for the average of past years at the same date and hour. |
+| Is the demand forecast useful? | Yes. Its error is 12.6% for consumption, against 17.5% when last year is repeated. |
+| What does the default 7.5 MW plant save? | About $1.81 million in the first simulated year, or 0.9% of the electricity bill. |
+
+The second answer is the most useful one for anyone who wants to continue this work. The network sees past power and the calendar, but no weather forecast, so it can only learn a typical day. [Chapter 5](./report/results/) shows the evidence and [chapter 6](./report/discussion/) explains what to change.
+
+## Where to start
+
+- To understand the project, read the [introduction](./report/introduction/) and continue in order.
+- To run the app, go to [Install and run](./guide/install/).
+- To change the code, start with [Code and configuration](./guide/code/).

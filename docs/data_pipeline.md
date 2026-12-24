@@ -1,3 +1,5 @@
+> Developer notes. The full project report is at <https://nawfel-9.github.io/solar_forecasting_project/>.
+
 **Navigation:** [README](../README.md) · [Architecture](architecture.md) · [Models](models.md) · [Inference Pipeline](inference_pipeline.md)
 
 ---
@@ -18,15 +20,15 @@ Converts raw meteorological data into a multi-feature hourly DataFrame suitable 
 
 ```mermaid
 flowchart TD
-    A["Raw CSV: generated_2009_2023.csv\n~14 years of hourly weather data\nColumns: Temperature, GHI, DNI, DHI,\nSolar Zenith Angle, Year, Month, Day, Hour"]
+    A["Raw CSV: generated_2009_2023.csv\n15 years of hourly weather data\nColumns: Temperature, GHI, DNI, DHI,\nSolar Zenith Angle, Year, Month, Day, Hour"]
 
     A --> B["Normalise DatetimeIndex\nIf no DatetimeIndex → build from Year/Month/Day/Hour columns"]
 
     B --> C["Compute Plane-of-Array Irradiance\npvlib.irradiance.get_total_irradiance()\nsurface_tilt=35°, azimuth=180°, albedo=0.18\nOutputs: poa_global, poa_diffuse, poa_direct"]
 
-    C --> D["Compute Cell Temperature\npvlib.temperature.sapm_cell()\npoa_global + ambient_temp + wind_speed=1 m/s\nNOCT=45°C"]
+    C --> D["Compute Cell Temperature\npvlib.temperature.sapm_cell()\npoa_global + ambient_temp + wind_speed=1 m/s"]
 
-    D --> E["Compute DC Power — PVWatts model\npvlib.pvsystem.pvwatts_dc()\npdc0 = 750 W × 10,000 panels = 7.5 MW\ngamma_pdc = −0.0037 %/°C\nClamp to ≥ 0 (no negative generation)"]
+    D --> E["Compute DC Power — PVWatts model\npvlib.pvsystem.pvwatts_dc()\npdc0 = 750 W × 10,000 panels = 7.5 MW\ngamma_pdc = −0.0037 per °C\nClamp to ≥ 0 (no negative generation)"]
 
     E --> F["Create target column\n'Generated Energy W' = DC power series"]
 
@@ -34,7 +36,7 @@ flowchart TD
 
     G --> H["Reorder columns\n['Generated Energy W', hour_sin, hour_cos,\n day_of_year_sin, day_of_year_cos]"]
 
-    H --> I["Save: data/preprocessed/energy_generated.csv\nHourly, 5 columns, ~122,000 rows"]
+    H --> I["Save: data/preprocessed/energy_generated.csv\nHourly, 5 columns, 131,472 rows"]
 
     style A fill:#f0f4ff,stroke:#4a6cf7
     style I fill:#f0fff4,stroke:#38a169
@@ -70,8 +72,8 @@ flowchart TD
 
     D --> H["pd.Series of weekly values\nwith 7-day DatetimeIndex starting 2010-01-01"]
 
-    H --> I["Save: data/preprocessed/energy_consumed.csv\nWeekly kWh consumption, ~780 rows"]
-    H --> J["Save: data/preprocessed/energy_cost.csv\nWeekly $ cost, ~780 rows"]
+    H --> I["Save: data/preprocessed/energy_consumed.csv\nWeekly kWh consumption, 702 rows"]
+    H --> J["Save: data/preprocessed/energy_cost.csv\nWeekly $ cost, 702 rows"]
 
     style A fill:#f0f4ff,stroke:#4a6cf7
     style I fill:#f0fff4,stroke:#38a169
@@ -79,8 +81,8 @@ flowchart TD
 ```
 
 **Why disaggregate to weekly?** SARIMA requires a consistent frequency. Monthly data has only
-~180 points (2010–2025), which is marginal for a seasonal ARIMA with `s=12`. Expanding to
-~780 weekly points with `s=52` provides a much richer training set.
+about 156 points, which is marginal for a seasonal ARIMA with `s=12`. Expanding to
+702 weekly points with `s=52` provides a much richer training set.
 
 ---
 

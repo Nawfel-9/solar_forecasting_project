@@ -1,0 +1,24 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, area, py } from '../plot';
+const g = data.day.gen_ref_mw.map((v) => v * 40 * 0.85), c = data.day.cons_mw;
+const b = { x: 60, y: 24, w: 430, h: 210, hi: 200 };
+const m = g.map((v, i) => Math.min(v, c[i]));
+---
+<Fig n={9} h={300} alt="One June day. Solar covers demand up to the demand line, the excess is exported, and the rest is imported.">
+  <Fragment slot="art">
+    {[0, 50, 100, 150, 200].map((v) => <g><path d={`M60 ${py(b, v)}H490`} class="l thin" /><text x="52" y={py(b, v) + 4} class="s e">{v}</text></g>)}
+    <text x="0" y="14" class="s">MW</text>
+    <path d={area(c, b)} class="tgrid" /><path d={area(g, b)} fill="var(--paper)" /><path d={area(g, b)} class="tsun" /><path d={area(m, b)} class="tsun" />
+    <path d={line(c, b)} class="l grid" /><path d={line(g, b)} class="l sun" /><path d="M60 234H490" class="l" />
+    <text x="105" y="180" class="gridt c">imported</text><text x="296" y="190" class="c">used on site</text><text x="296" y="98" class="c">exported</text>
+    <text x="66" y="104" class="gridt">demand</text><text x="372" y="66" class="sunt">solar</text>
+    {[0, 6, 12, 18].map((h) => <text x={60 + (h / 23) * 430} y="254" class="s c">{String(h).padStart(2, '0')}:30</text>)}<text x="275" y="278" class="s c">New York time, 20 June 2024</text>
+    <text x="530" y="46" class="h">Each hour is priced</text>
+    <rect x="530" y="68" width="14" height="14" class="tsun" /><rect x="530" y="68" width="14" height="14" class="tsun" /><text x="554" y="80">used on site</text><text x="554" y="98" class="s">avoids buying at the grid price</text>
+    <rect x="530" y="122" width="14" height="14" class="tsun" /><text x="554" y="134">exported</text><text x="554" y="152" class="s">sold at the export tariff, $0.05</text>
+    <rect x="530" y="176" width="14" height="14" class="tgrid" /><text x="554" y="188">imported</text><text x="554" y="206" class="s">bought at the grid price, $0.17</text>
+  </Fragment>
+  <slot />
+</Fig>

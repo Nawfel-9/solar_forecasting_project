@@ -1,3 +1,5 @@
+> Developer notes. The full project report is at <https://nawfel-9.github.io/solar_forecasting_project/>.
+
 **Navigation:** [README](../README.md) · [Data Pipeline](data_pipeline.md) · [Models](models.md) · [Inference Pipeline](inference_pipeline.md)
 
 ---
@@ -31,7 +33,7 @@ graph TD
         T2[train_sarima.py\nSARIMA × 2]
     end
 
-    subgraph ARTIFACTS ["models/artifacts/ (committed)"]
+    subgraph ARTIFACTS ["models/artifacts/ (LSTM and scaler committed)"]
         A1[lstm_solar_generator.pth]
         A2[lstm_scaler.pkl]
         A3[sarima_cost_model.pkl]
@@ -50,8 +52,8 @@ graph TD
     S2 --> P3
     P1 --> T1 --> A1
     T1 --> A2
-    P2 --> T2 --> A3
-    P3 --> T2 --> A4
+    P2 --> T2 --> A4
+    P3 --> T2 --> A3
     A1 & A2 & A3 & A4 --> APP1
     P1 & P2 & P3 --> APP2
     APP1 --> APP2 --> APP3 --> APP4

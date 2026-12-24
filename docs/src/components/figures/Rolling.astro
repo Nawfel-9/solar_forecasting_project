@@ -1,0 +1,31 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, area } from '../plot';
+// 72 h of measured history followed by forecast hours; the axis is compressed for legibility
+const hist = data.weeks.summer.actual.slice(12, 84), fc = data.weeks.summer.pred.slice(84, 120);
+const u = 5.6, x0 = 100, base = [92, 192, 292];
+---
+<Fig n={7} h={330} alt="Three passes. Each pass predicts twelve hours, adds them to its own input and moves the window forward twelve hours.">
+  <Fragment slot="art">
+    {base.map((y, k) => {
+      const s = x0 + k * 12 * u, now = x0 + 72 * u;
+      const old = hist.slice(k * 12), known = fc.slice(0, k * 12 + 1), next = fc.slice(k * 12, k * 12 + 12);
+      return <g>
+        <text x="0" y={y - 22} class="h">Pass {k + 1}</text>
+        <rect x={s} y={y - 56} width={72 * u} height="56" class="tmodel" />
+        <path d={line(old, { x: s, y: y - 50, w: (71 - k * 12) * u, h: 50, hi: 7.6 })} class="l" />
+        {k > 0 && <path d={line(known, { x: now, y: y - 50, w: k * 12 * u, h: 50, hi: 7.6 })} class="l sun dash" />}
+        <rect x={now + k * 12 * u} y={y - 56} width={12 * u} height="56" class="tsun" />
+        <path d={line(next, { x: now + k * 12 * u, y: y - 50, w: 11 * u, h: 50, hi: 7.6 })} class="l sun" style="stroke-width:2.2" />
+        <path d={`M${x0} ${y}H720`} class="l thin" />
+        {k < 2 && <path d={`M${now + (k * 12 + 6) * u} ${y + 4}v30`} class="l sun" marker-end="url(#as7)" />}
+      </g>;
+    })}
+    <path d={`M${x0 + 72 * u} 24V300`} class="l dash" /><text x={x0 + 72 * u} y="16" class="c">end of the history</text>
+    <text x={x0} y="28" class="s">input window</text><text x={x0 + 86 * u} y="62" class="sunt">12 new hours</text>
+    <text x={x0 + 80 * u} y="116" class="s">become input</text>
+    <path d={`M${x0} 306h${24 * u}`} class="l" marker-end="url(#a7)" /><text x={x0 + 24 * u + 10} y="311" class="s">the window moves 12 h per pass</text>
+  </Fragment>
+  <slot />
+</Fig>

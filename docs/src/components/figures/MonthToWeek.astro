@@ -1,0 +1,21 @@
+---
+import Fig from '../Fig.astro';
+const f = [0.21, 0.28, 0.24, 0.27]; const S = 150 / 1;
+let acc = 0; const st = f.map((v) => { const o = acc; acc += v; return o; });
+---
+<Fig n={4} h={250} alt="One monthly bill is divided into four or five weekly values with random proportions that add up to the month.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">One monthly bill</text>
+    <rect x="50" y="50" width="70" height={S} class="tgrid" /><rect x="50" y="50" width="70" height={S} class="l grid" />
+    <path d="M20 200H150" class="l" /><text x="85" y="222" class="c">March</text>
+    <path d="M160 125H226" class="l" marker-end="url(#a4)" />
+    <text x="262" y="18" class="p">b</text><text x="278" y="18" class="h">Random shares</text>
+    {f.map((v, i) => <g><rect x="285" y={50 + st[i] * S} width="70" height={v * S} class="tgrid" /><rect x="285" y={50 + st[i] * S} width="70" height={v * S} class="l grid" /><text x="320" y={50 + (st[i] + v / 2) * S + 5} class="c">{Math.round(v * 100)}%</text></g>)}
+    <text x="320" y="222" class="s c">sum = 100%</text>
+    <path d="M370 125H436" class="l" marker-end="url(#a4)" />
+    <text x="478" y="18" class="p">c</text><text x="494" y="18" class="h">Weekly values</text>
+    {f.map((v, i) => <g><rect x={495 + i * 62} y={200 - v * S * 2.6} width="44" height={v * S * 2.6} class="tgrid" /><rect x={495 + i * 62} y={200 - v * S * 2.6} width="44" height={v * S * 2.6} class="l grid" /><text x={517 + i * 62} y="222" class="s c">week {i + 1}</text></g>)}
+    <path d="M478 200H745" class="l" />
+  </Fragment>
+  <slot />
+</Fig>

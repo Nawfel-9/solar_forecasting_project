@@ -1,0 +1,28 @@
+---
+title: Combien une centrale solaire ferait-elle économiser ?
+description: Rapport de projet sur la prévision de la production solaire et de la demande d’électricité à New York.
+---
+import Overview from '../../../components/figures/Overview.astro';
+
+<p class="byline">Naoufal El Khamkhoumi, Ilias Boudrika</p>
+
+<p class="abstract">Ce projet prévoit la production d’une centrale solaire et la demande d’électricité des logements publics de New York, puis simule chaque heure du mois, des six mois ou de l’année à venir pour estimer l’argent économisé. La taille de la centrale se choisit dans une petite application web.</p>
+
+<Overview>Les deux historiques sont prévus séparément, car ils se comportent différemment. La puissance solaire suit le soleil d’heure en heure et passe par un réseau de neurones. La consommation et le coût suivent les saisons et passent par un modèle statistique. Les deux prévisions se rejoignent ensuite dans un bilan horaire.</Overview>
+
+## Résultats principaux
+
+| Question | Réponse |
+|---|---|
+| La prévision solaire reste-t-elle stable sur un an ? | Oui. L’énergie annuelle prévue est en moyenne trop basse de 4,3 % sur les années de test. |
+| Le réseau de neurones bat-il une règle simple ? | Pas encore. Son erreur moyenne est de 618 kW, contre 597 kW pour la moyenne des années passées à la même date et à la même heure. |
+| La prévision de la demande est-elle utile ? | Oui. Son erreur est de 12,6 % pour la consommation, contre 17,5 % si l’on répète l’année précédente. |
+| Combien économise la centrale par défaut de 7,5 MW ? | Environ 1,81 million de dollars la première année simulée, soit 0,9 % de la facture d’électricité. |
+
+La deuxième réponse est la plus utile pour poursuivre ce travail. Le réseau connaît la puissance passée et le calendrier, mais aucune prévision météo : il ne peut donc apprendre qu’une journée typique. Le [chapitre 5](./report/results/) le montre et le [chapitre 6](./report/discussion/) explique quoi changer.
+
+## Par où commencer
+
+- Pour comprendre le projet, lisez l’[introduction](./report/introduction/) puis suivez l’ordre des chapitres.
+- Pour lancer l’application, allez à [Installer et lancer](./guide/install/).
+- Pour modifier le code, commencez par [Code et configuration](./guide/code/).

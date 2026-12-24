@@ -1,0 +1,64 @@
+---
+title: Data
+description: From weather records and monthly bills to series the models can learn from.
+---
+import Irradiance from '../../../components/figures/Irradiance.astro';
+import Clock from '../../../components/figures/Clock.astro';
+import MonthToWeek from '../../../components/figures/MonthToWeek.astro';
+import Timeline from '../../../components/figures/Timeline.astro';
+import Eq from '../../../components/Eq.astro';
+
+Neither source can be used directly. Weather records contain light, not electricity, and the bills are monthly. This chapter explains how each becomes a training series.
+
+## From sunlight to electricity
+
+The solar history describes a **reference plant** of 10,000 panels of 750 W, or 7.5 MW, facing south with a tilt of 35°. Its output is calculated with [pvlib](https://pvlib-python.readthedocs.io), a library for simulating solar plants.
+
+<Irradiance>Light reaches the panel in three ways (a). Their sum sets the temperature of the cells, and both together set the electrical power (b).</Irradiance>
+
+**Light on the panel.** The direct beam, the light scattered by the sky and the light reflected by the ground are added:
+
+<Eq tex={String.raw`G = G_{\text{direct}} + G_{\text{scattered}} + G_{\text{reflected}}`} />
+
+The angles come from the position of the sun at each hour. The ground is assumed to reflect 18% of the light.
+
+**Cell temperature.** Panels lose efficiency when they heat up. The Sandia model estimates the cell temperature from the light, the air temperature and the wind, which is fixed here at 1 m/s.
+
+**Power.** The PVWatts model gives the direct-current output:
+
+<Eq tex={String.raw`P = P_{\text{rated}} \cdot \frac{G}{1000} \cdot \bigl[\,1 - 0.0037\,(T_{\text{cell}} - 25)\,\bigr]`} />
+
+At 1,000 W/m² and 25 °C, the plant delivers its rated 7.5 MW. Each extra degree costs 0.37%. Losses in the inverter and wiring are applied later, through the efficiency setting of the app.
+
+The result is 131,472 hourly values with an average of 1.31 MW and about 11.5 GWh per year. Times are in UTC, so noon in New York appears at 16:00 or 17:00.
+
+## Telling the model what time it is
+
+Power depends strongly on the hour and the season, so the model receives both. A plain number is misleading: 23:00 and midnight are one hour apart but look 23 units apart.
+
+<Clock>Dot size shows average solar power at each hour (UTC). As a number, the hour jumps from 23 back to 0 (a). As a point on a circle, neighbours stay neighbours (b).</Clock>
+
+Each hour <Eq inline tex="h" /> and each day of the year <Eq inline tex="d" /> therefore becomes two values, a sine and a cosine:
+
+<Eq tex={String.raw`\Bigl(\sin\tfrac{2\pi h}{24},\ \cos\tfrac{2\pi h}{24}\Bigr) \qquad \Bigl(\sin\tfrac{2\pi d}{365.25},\ \cos\tfrac{2\pi d}{365.25}\Bigr)`} />
+
+With the power itself, the model reads **five values per hour**.
+
+## From monthly bills to weekly values
+
+The bills of all buildings are added into one total per month. Each month is then divided into weeks to give the statistical model more points.
+
+<MonthToWeek>A month receives four or five weeks at random. The shares vary around equal parts with a standard deviation of 15% and always add up to the bill. Example values.</MonthToWeek>
+
+This gives 702 weekly values per series. Two consequences matter when reading the results:
+
+- **The variation between weeks inside a month is invented.** Only monthly totals are real.
+- **The weekly calendar drifts.** Months get 4.5 weeks on average, while a real month has 4.35. The series therefore reaches June 2023 on its own calendar, and a full year covers about 54 points instead of 52.
+
+## What is used for training
+
+<Timeline>Data available to each model. The demand calendar ends in June 2023, so its models first forecast across the gap to reach January 2024, where the solar forecast begins.</Timeline>
+
+The solar series is split in time order, never at random, so the model is always tested on years it has not seen. Power is standardised with the mean and standard deviation of the training part only.
+
+The demand models use every available week, because their forecast must start right after the last one. Their accuracy is measured separately in [chapter 5](../results/), with the final 52 weeks held out.

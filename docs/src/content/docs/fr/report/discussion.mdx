@@ -1,0 +1,33 @@
+---
+title: Discussion
+description: Ce que montre le projet, ses limites et la suite.
+---
+
+## Ce que le projet a appris
+
+**L’information compte plus que la taille.** Un réseau plus grand n’a pas empêché la prévision de se dégrader. Quatre valeurs de calendrier l’ont fait. La même leçon vaut pour l’erreur restante : elle vient de la météo absente, pas d’un manque de paramètres.
+
+**Toute évaluation a besoin de règles simples.** Seules, les courbes du chapitre 5 semblent convaincantes. C’est la comparaison avec une moyenne du calendrier qui montre combien, ou combien peu, le réseau a appris.
+
+**Des séries différentes méritent des modèles différents.** SARIMA traite 702 points saisonniers avec quelques paramètres. Le réseau peut apprendre de 131 472 heures.
+
+## Limites
+
+| Limite | Effet sur le résultat |
+|---|---|
+| L’historique solaire est simulé à partir de la météo | Une vraie centrale perd aussi à cause de la neige, de la saleté, de l’ombre et des pannes |
+| Aucune prévision météo en entrée | Les jours nuageux ne peuvent pas être prévus un par un |
+| La demande hebdomadaire est créée à partir de factures mensuelles | Les différences entre semaines ne sont pas réelles |
+| Une année couvre environ 54 points, mais la saison est fixée à 52 | Le profil annuel de la demande se décale légèrement |
+| La demande est constante pendant une semaine | L’autoconsommation est mal estimée quand la production approche la demande |
+| L’achat et l’entretien sont exclus | Les économies ne sont pas un retour sur investissement |
+
+## Suite possible
+
+Par ordre de bénéfice attendu :
+
+1. **Ajouter la météo en entrée.** La couverture nuageuse et la température prévues donneraient au réseau ce que la moyenne du calendrier n’a pas. Cela vaut pour les prochains jours. Pour une année entière, aucune prévision météo n’existe et une année typique reste la meilleure estimation.
+2. **Garder la demande mensuelle,** ou diviser les mois selon leur vrai nombre de jours. Cela supprime la variation inventée et la dérive du calendrier.
+3. **Donner une forme quotidienne à la demande** à partir d’un profil de charge public, pour distinguer le soir de la nuit.
+4. **Reporter l’incertitude sur les économies.** Les modèles de la demande donnent déjà un intervalle ; le résultat pourrait être une fourchette plutôt qu’un seul nombre.
+5. **Inclure le coût d’investissement** pour calculer un temps de retour.

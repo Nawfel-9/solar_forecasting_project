@@ -1,0 +1,46 @@
+---
+title: Rebuild and retrain
+description: Recreate the training data and the models from the raw files.
+---
+
+The prepared data and the solar model are included in the repository. Follow this page only to change the location, the plant or the models.
+
+## 1. Get the raw files
+
+Place both files in `data/`. The names must match those in `config.yaml`.
+
+| File | Source |
+|---|---|
+| `generated_2009_2023.csv` | hourly weather for New York City (Kaggle, *Solar Power Generation and Consumption Dataset*) |
+| `Electric_Consumption_And_Cost__2010_-_Feb_2025__20250311.csv` | [NYC Open Data](https://data.cityofnewyork.us/Housing-Development/Electric-Consumption-And-Cost-2010-Feb-2025-/jr24-e7cr) |
+
+## 2. Prepare the data
+
+```bash
+python scripts/build_generation_data.py
+python scripts/build_consumption_data.py
+```
+
+This writes `energy_generated.csv`, `energy_consumed.csv` and `energy_cost.csv` to `data/preprocessed/`.
+
+## 3. Train
+
+```bash
+python train/train_sarima.py   # a few minutes
+python train/train_lstm.py     # a graphics card is recommended
+```
+
+Models are saved in `models/artifacts/` and training plots in `reports/figures/`.
+
+To search for new network settings first, set `run_optuna_search: true` in `config.yaml`. The search runs 50 trials.
+
+## Common changes
+
+| To change | Edit in `config.yaml` | Then run |
+|---|---|---|
+| Location or panel angle | `generation_estimation` | generation script, LSTM training |
+| Reference plant | `system_pdc0_watts` **and** `lstm_reference_system` | generation script, LSTM training |
+| Input or output length | `lstm_time_steps`, `output_chunk_size` | LSTM training |
+| SARIMA orders | `sarima_params` | SARIMA training |
+
+The two reference plant settings must describe the same plant. If they differ, the savings are scaled incorrectly.

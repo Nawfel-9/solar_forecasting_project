@@ -1,0 +1,64 @@
+---
+title: Données
+description: Des relevés météo et des factures mensuelles aux séries d’apprentissage.
+---
+import Irradiance from '../../../../components/figures/Irradiance.astro';
+import Clock from '../../../../components/figures/Clock.astro';
+import MonthToWeek from '../../../../components/figures/MonthToWeek.astro';
+import Timeline from '../../../../components/figures/Timeline.astro';
+import Eq from '../../../../components/Eq.astro';
+
+Aucune des deux sources n’est utilisable directement. Les relevés météo contiennent de la lumière, pas de l’électricité, et les factures sont mensuelles. Ce chapitre explique comment chacune devient une série d’apprentissage.
+
+## De la lumière à l’électricité
+
+L’historique solaire décrit une **centrale de référence** de 10 000 panneaux de 750 W, soit 7,5 MW, orientée plein sud avec une inclinaison de 35°. Sa production est calculée avec [pvlib](https://pvlib-python.readthedocs.io), une bibliothèque de simulation de centrales solaires.
+
+<Irradiance>La lumière atteint le panneau de trois façons (a). Leur somme fixe la température des cellules, et les deux ensemble donnent la puissance électrique (b).</Irradiance>
+
+**Lumière sur le panneau.** On additionne le rayonnement direct, la lumière diffusée par le ciel et celle réfléchie par le sol :
+
+<Eq tex={String.raw`G = G_{\text{directe}} + G_{\text{diffusée}} + G_{\text{réfléchie}}`} />
+
+Les angles viennent de la position du soleil à chaque heure. On suppose que le sol réfléchit 18 % de la lumière.
+
+**Température des cellules.** Un panneau perd en rendement quand il chauffe. Le modèle Sandia estime la température des cellules à partir de la lumière, de la température de l’air et du vent, fixé ici à 1 m/s.
+
+**Puissance.** Le modèle PVWatts donne la puissance en courant continu :
+
+<Eq tex={String.raw`P = P_{\text{nominale}} \cdot \frac{G}{1000} \cdot \bigl[\,1 - 0{,}0037\,(T_{\text{cellule}} - 25)\,\bigr]`} />
+
+À 1 000 W/m² et 25 °C, la centrale fournit ses 7,5 MW nominaux. Chaque degré supplémentaire coûte 0,37 %. Les pertes de l’onduleur et du câblage sont appliquées plus tard, avec le réglage de rendement de l’application.
+
+On obtient 131 472 valeurs horaires, avec une moyenne de 1,31 MW et environ 11,5 GWh par an. Les heures sont en UTC : midi à New York correspond à 16 h ou 17 h.
+
+## Donner l’heure au modèle
+
+La puissance dépend fortement de l’heure et de la saison ; le modèle reçoit donc les deux. Un simple nombre serait trompeur : 23 h et minuit sont séparées d’une heure, mais semblent distantes de 23 unités.
+
+<Clock>La taille des points montre la puissance solaire moyenne à chaque heure (UTC). Comme nombre, l’heure saute de 23 à 0 (a). Comme point sur un cercle, les voisines restent voisines (b).</Clock>
+
+Chaque heure <Eq inline tex="h" /> et chaque jour de l’année <Eq inline tex="d" /> deviennent donc deux valeurs, un sinus et un cosinus :
+
+<Eq tex={String.raw`\Bigl(\sin\tfrac{2\pi h}{24},\ \cos\tfrac{2\pi h}{24}\Bigr) \qquad \Bigl(\sin\tfrac{2\pi d}{365{,}25},\ \cos\tfrac{2\pi d}{365{,}25}\Bigr)`} />
+
+Avec la puissance elle-même, le modèle lit **cinq valeurs par heure**.
+
+## Des factures mensuelles aux valeurs hebdomadaires
+
+Les factures de tous les bâtiments sont additionnées en un total par mois. Chaque mois est ensuite divisé en semaines pour donner plus de points au modèle statistique.
+
+<MonthToWeek>Un mois reçoit quatre ou cinq semaines au hasard. Les parts varient autour de parts égales, avec un écart-type de 15 %, et totalisent toujours la facture. Valeurs d’exemple.</MonthToWeek>
+
+On obtient 702 valeurs hebdomadaires par série. Deux conséquences comptent pour lire les résultats :
+
+- **La variation entre les semaines d’un même mois est inventée.** Seuls les totaux mensuels sont réels.
+- **Le calendrier hebdomadaire dérive.** Un mois reçoit 4,5 semaines en moyenne, alors qu’un vrai mois en compte 4,35. La série atteint donc juin 2023 sur son propre calendrier, et une année complète couvre environ 54 points au lieu de 52.
+
+## Ce qui sert à l’entraînement
+
+<Timeline>Données disponibles pour chaque modèle. Le calendrier de la demande s’arrête en juin 2023 ; ses modèles franchissent donc d’abord l’écart jusqu’à janvier 2024, où commence la prévision solaire.</Timeline>
+
+La série solaire est divisée dans l’ordre du temps, jamais au hasard : le modèle est toujours testé sur des années qu’il n’a pas vues. La puissance est standardisée avec la moyenne et l’écart-type de la partie d’entraînement seulement.
+
+Les modèles de la demande utilisent toutes les semaines disponibles, car leur prévision doit commencer juste après la dernière. Leur précision est mesurée à part au [chapitre 5](../results/), en cachant les 52 dernières semaines.

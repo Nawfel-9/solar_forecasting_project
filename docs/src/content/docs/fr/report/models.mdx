@@ -1,0 +1,64 @@
+---
+title: Modèles de prévision
+description: Un réseau récurrent pour la puissance solaire et SARIMA pour la demande.
+---
+import Network from '../../../../components/figures/Network.astro';
+import Rolling from '../../../../components/figures/Rolling.astro';
+import Eq from '../../../../components/Eq.astro';
+
+## Puissance solaire : un réseau récurrent
+
+Le modèle solaire lit les 168 dernières heures, soit une semaine, et prévoit les 12 suivantes. Il est petit : 12 876 paramètres.
+
+<Network>Le réseau, à lire de bas en haut, avec une vraie semaine d’entrée de juin 2022. Les poids d’attention sont la moyenne de 1 000 fenêtres de test.</Network>
+
+**Deux lectures de la semaine.** Un LSTM est un réseau qui lit une séquence pas à pas en gardant une mémoire. Celui-ci est bidirectionnel : une lecture va de l’heure la plus ancienne à la plus récente, une autre va dans l’autre sens. Chaque heure est finalement décrite par 64 nombres, 32 par lecture.
+
+**Attention.** Une petite couche donne une note <Eq inline tex="e_t" /> à chaque heure, transforme les notes en poids de somme égale à un, et fait la moyenne pondérée des 168 descriptions <Eq inline tex="h_t" /> pour obtenir un seul vecteur :
+
+<Eq tex={String.raw`\alpha_t = \frac{\exp(e_t)}{\sum_k \exp(e_k)} \qquad c = \sum_{t=1}^{168} \alpha_t\, h_t`} />
+
+On attend souvent de l’attention qu’elle repère des moments comme la même heure la veille. Le modèle entraîné fait quelque chose de plus simple. Il place 97 % du poids sur les quatre premières heures de la fenêtre, là où la lecture arrière vient de finir toute la semaine. En pratique, l’attention choisit le résumé produit par la lecture arrière.
+
+**Sortie.** Une couche linéaire transforme le vecteur en 12 puissances d’un coup. Les valeurs sont standardisées ; la nuit est donc un nombre négatif à cette étape. Après la conversion en watts, tout ce qui est sous zéro est mis à zéro.
+
+## Atteindre une année entière
+
+Douze heures sont loin d’une année : le modèle est donc appliqué plusieurs fois. Après chaque passage, sa prévision rejoint l’entrée, les 12 heures les plus anciennes sortent et la fenêtre avance.
+
+<Rolling>Les trois premiers des 730 passages nécessaires pour un an. L’axe du temps de l’entrée est raccourci.</Rolling>
+
+La prévision par blocs réduit de 8 760 à 730 le nombre de fois où le modèle relit sa propre sortie. Les valeurs de calendrier des heures futures sont connues exactement : le modèle ne perd donc jamais la saison, même quand toute son entrée est prévue.
+
+### Évolution du modèle
+
+La première version prévoyait une heure à la fois à partir de la puissance seule. Elle fonctionnait quelques heures, puis s’aplatissait et perdait le cycle annuel. Ni le réglage des paramètres ni un réseau plus grand n’ont aidé, car l’entrée ne contenait aucune information sur la date. Deux changements ont résolu le problème : **les valeurs de calendrier en sinus et cosinus**, et **la prévision par blocs d’heures**.
+
+## Entraînement
+
+| Réglage | Valeur |
+|---|---|
+| Fonction de perte | erreur quadratique moyenne sur la puissance standardisée |
+| Optimiseur | AdamW, taux d’apprentissage 0,0016, weight decay 0,00002 |
+| Taille de lot | 128 fenêtres |
+| Taux d’apprentissage | divisé par 10 après 10 époques sans progrès |
+| Arrêt anticipé | après 15 époques sans progrès, 50 époques au maximum |
+| Limite du gradient | norme 1,0 |
+
+Ces valeurs viennent d’une recherche avec Optuna. On garde la version dont l’erreur de validation est la plus basse.
+
+## Demande : SARIMA
+
+La consommation et le coût ont chacun leur modèle SARIMA. SARIMA prévoit une valeur à partir des valeurs récentes, des erreurs récentes et de la même période une saison plus tôt.
+
+<Eq tex={String.raw`\text{SARIMA}\;(\underbrace{1,\,1,\,1}_{\text{d'une semaine à l'autre}})\;(\underbrace{1,\,1,\,0}_{\text{d'une année à l'autre}})_{52}`} />
+
+| Terme | Sens ici |
+|---|---|
+| Premier 1, 1, 1 | utilise la semaine précédente, travaille sur les variations d’une semaine à l’autre, corrige la dernière erreur |
+| Second 1, 1, 0 | utilise l’année précédente et travaille sur les variations annuelles, sans terme d’erreur saisonnier |
+| 52 | longueur de la saison, en semaines |
+
+Les ordres ont été choisis à partir des graphes d’autocorrélation. Une recherche automatique a été essayée, mais elle demandait plus de mémoire que disponible.
+
+SARIMA donne aussi un intervalle à 95 %. L’application l’affiche, mais les économies n’utilisent que la prévision centrale.

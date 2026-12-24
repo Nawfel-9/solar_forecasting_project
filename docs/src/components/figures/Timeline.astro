@@ -1,0 +1,20 @@
+---
+import Fig from '../Fig.astro';
+const X = (y: number) => 100 + ((y - 2009) / 16) * 640;
+const yrs = [2009, 2011, 2013, 2015, 2017, 2019, 2021, 2023, 2025];
+---
+<Fig n={5} h={230} alt="Solar data covers 2009 to 2023, split into training, validation and test. Demand data ends in June 2023, so its forecast first crosses a gap before the solar forecast begins.">
+  <Fragment slot="art">
+    {yrs.map((y) => <g><path d={`M${X(y)} 26V186`} class="l thin" /><text x={X(y)} y="206" class="s c">{y}</text></g>)}
+    <text x="0" y="68" class="sunt h">Solar</text><text x="0" y="85" class="s">hourly</text>
+    <rect x={X(2009)} y="50" width={X(2019.2) - X(2009)} height="38" class="tsun" /><rect x={X(2019.2)} y="50" width={X(2021) - X(2019.2)} height="38" class="tsun" style="fill:var(--sun);opacity:.45" /><rect x={X(2021)} y="50" width={X(2024) - X(2021)} height="38" class="fsun" />
+    <text x={X(2014.1)} y="74" class="c">training, 68%</text><text x={X(2020.1)} y="42" class="c">validation, 12%</text><text x={X(2022.5)} y="42" class="c">test, 20%</text>
+    <rect x={X(2024)} y="50" width={X(2025) - X(2024)} height="38" class="l sun dash" />
+    <text x="0" y="142" class="gridt h">Demand</text><text x="0" y="159" class="s">weekly</text>
+    <rect x={X(2010)} y="124" width={X(2023.44) - X(2010)} height="38" class="tgrid" /><text x={X(2016.7)} y="148" class="c">all 702 weeks used for training</text>
+    <rect x={X(2023.44)} y="124" width={X(2025) - X(2023.44)} height="38" class="l grid dash" />
+    <path d={`M${X(2024)} 36V176`} class="l" /><text x={X(2024) + 4} y="22" class="c">forecast starts</text>
+    <path d={`M${X(2023.44)} 172v6H${X(2024)}v-6`} class="l grid" /><text x={X(2023.44) - 6} y="180" class="gridt e">gap crossed first</text>
+  </Fragment>
+  <slot />
+</Fig>

@@ -11,18 +11,15 @@ a virtual solar system interactively.
 
 ## Documentation
 
-| Doc | Contents |
-|---|---|
-| [Architecture](docs/architecture.md) | System design, module map, config-driven design overview |
-| [Data Pipeline](docs/data_pipeline.md) | Raw data → preprocessed CSVs, feature engineering, train/val/test splits |
-| [Models](docs/models.md) | LSTM+Attention and SARIMA architecture, training flows |
-| [Inference Pipeline](docs/inference_pipeline.md) | Step-by-step walkthrough of what happens when you click *Generate Forecast* |
+**[Read the project report](https://nawfel-9.github.io/solar_forecasting_project/)** ([en français](https://nawfel-9.github.io/solar_forecasting_project/fr/)): the data, the models, the savings calculation, the measured results and their limits.
+
+Developer notes in this repository: [Architecture](docs/architecture.md) · [Data pipeline](docs/data_pipeline.md) · [Models](docs/models.md) · [Inference pipeline](docs/inference_pipeline.md)
 
 ---
 
 ## What the App Does
 
-1. **Forecasts solar generation** using a bidirectional LSTM with Attention, trained on ~14 years of hourly irradiance data for New York City.
+1. **Forecasts solar generation** using a bidirectional LSTM with Attention, trained on 15 years of hourly irradiance data for New York City.
 2. **Forecasts electricity cost and consumption** using SARIMA models, trained on NYC utility billing records.
 3. **Runs a financial simulation**: for any solar system you configure (number of panels, capacity, efficiency), it calculates self-consumption, grid import, export revenue, and net savings over the chosen forecast horizon.
 4. **Renders interactive charts** via Plotly (or static Matplotlib) showing historical and forecasted generation, cost, and consumption side by side.

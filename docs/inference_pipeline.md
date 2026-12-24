@@ -1,3 +1,5 @@
+> Developer notes. The full project report is at <https://nawfel-9.github.io/solar_forecasting_project/>.
+
 **Navigation:** [README](../README.md) · [Architecture](architecture.md) · [Data Pipeline](data_pipeline.md) · [Models](models.md)
 
 ---
@@ -129,7 +131,7 @@ flowchart LR
 ## Model Loading & Caching
 
 Models are loaded once per browser session via `@st.cache_resource` and reused on every
-"Generate Forecast" click. This avoids re-deserialising the ~50 MB PyTorch checkpoint on
+"Generate Forecast" click. This avoids re-deserialising the saved models on
 every interaction.
 
 ```mermaid

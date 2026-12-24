@@ -1,0 +1,33 @@
+---
+import Fig from '../Fig.astro';
+const rays = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
+const dome = [150, 185, 220, 255, 290, 322];
+---
+<Fig n={2} h={330} alt="Sunlight reaches the tilted panel directly, scattered by the sky, and reflected by the ground. The total is converted to cell temperature and then to electrical power.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">Light on the panel</text>
+    <circle cx="62" cy="84" r="19" class="fsun" />
+    {rays.map((a) => <path d={`M${62 + 25 * Math.cos(a)} ${84 + 25 * Math.sin(a)}L${62 + 33 * Math.cos(a)} ${84 + 33 * Math.sin(a)}`} class="l sun" />)}
+    <path d="M0 290H440" class="l" />
+    {Array.from({ length: 22 }, (_, i) => <path d={`M${8 + i * 20} 290l-8 9`} class="l thin" />)}
+    <path d="M196 262L343 159" class="l" style="stroke-width:7;stroke:var(--grid)" />
+    <path d="M290 199V290" class="l" style="stroke-width:3" />
+    <path d="M196 262H282" class="l thin dash" /><path d="M244 262A48 48 0 0 0 235.3 234.5" class="l" />
+    <text x="250" y="254" class="mr">35°</text>
+    <path d="M97 107L248 214" class="l sun" marker-end="url(#as2)" />
+    <text x="166" y="170" class="sunt e">direct</text>
+    {dome.map((x, i) => <path d={`M${x + 60} ${50 + Math.abs(i - 2.5) * 7}L${246 + i * 17} ${206 - i * 12}`} class="l dash" marker-end="url(#a2)" stroke-width="1" />)}
+    <text x="298" y="36" class="c">scattered by the sky</text>
+    <path d="M60 230L92 284L196 270" class="l grid" marker-end="url(#ag2)" />
+    <text x="20" y="222" class="gridt">reflected by the ground</text>
+
+    <text x="478" y="18" class="p">b</text><text x="494" y="18" class="h">Light to power</text>
+    <rect x="478" y="42" width="282" height="60" class="box" /><text x="492" y="68" class="m">G</text><text x="508" y="68">light on the panel</text><text x="492" y="90" class="s">direct + scattered + reflected, W/m²</text>
+    <path d="M619 104V132" class="l" marker-end="url(#a2)" />
+    <rect x="478" y="136" width="282" height="60" class="box" /><text x="492" y="162" class="m">T</text><text x="508" y="162">cell temperature</text><text x="492" y="184" class="s">warmer with more light and warmer air, °C</text>
+    <path d="M619 198V226" class="l" marker-end="url(#a2)" />
+    <rect x="478" y="230" width="282" height="60" class="box" style="stroke:var(--sun);fill:var(--sun-soft)" /><text x="492" y="256" class="m">P</text><text x="508" y="256">electrical power</text><text x="492" y="278" class="s">loses 0.37% per °C above 25 °C, W</text>
+    <text x="619" y="314" class="s c">7.5 MW reference plant: 10,000 × 750 W panels</text>
+  </Fragment>
+  <slot />
+</Fig>
